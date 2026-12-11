@@ -1,0 +1,52 @@
+is_global = true
+build_property.TargetFramework = net9.0
+build_property.TargetFrameworkIdentifier = .NETCoreApp
+build_property.TargetFrameworkVersion = v9.0
+build_property.TargetPlatformMinVersion = 
+build_property.UsingMicrosoftNETSdkWeb = true
+build_property.ProjectTypeGuids = 
+build_property.InvariantGlobalization = 
+build_property.PlatformNeutralAssembly = 
+build_property.EnforceExtendedAnalyzerRules = 
+build_property.EntryPointFilePath = 
+build_property._SupportedPlatformList = Linux,macOS,Windows
+build_property.RootNamespace = TrafficSimulator
+build_property.RootNamespace = TrafficSimulator
+build_property.ProjectDir = C:\Users\helvok\Documents\Studies\CourseProject\TrafficSimulator\
+build_property.EnableComHosting = 
+build_property.EnableGeneratedComInterfaceComImportInterop = 
+build_property.RazorLangVersion = 9.0
+build_property.SupportLocalizedComponentNames = 
+build_property.GenerateRazorMetadataSourceChecksumAttributes = 
+build_property.MSBuildProjectDirectory = C:\Users\helvok\Documents\Studies\CourseProject\TrafficSimulator
+build_property._RazorSourceGeneratorDebug = 
+build_property.EffectiveAnalysisLevelStyle = 9.0
+build_property.EnableCodeStyleSeverity = 
+
+[C:/Users/helvok/Documents/Studies/CourseProject/TrafficSimulator/Code/Visual/App.razor]
+build_metadata.AdditionalFiles.TargetPath = Q29kZVxWaXN1YWxcQXBwLnJhem9y
+build_metadata.AdditionalFiles.CssScope = 
+
+[C:/Users/helvok/Documents/Studies/CourseProject/TrafficSimulator/Code/Visual/Layout/MainLayout.razor]
+build_metadata.AdditionalFiles.TargetPath = Q29kZVxWaXN1YWxcTGF5b3V0XE1haW5MYXlvdXQucmF6b3I=
+build_metadata.AdditionalFiles.CssScope = 
+
+[C:/Users/helvok/Documents/Studies/CourseProject/TrafficSimulator/Code/Visual/Pages/Home.razor]
+build_metadata.AdditionalFiles.TargetPath = Q29kZVxWaXN1YWxcUGFnZXNcSG9tZS5yYXpvcg==
+build_metadata.AdditionalFiles.CssScope = 
+
+[C:/Users/helvok/Documents/Studies/CourseProject/TrafficSimulator/Code/Visual/Pages/LevelEditor.razor]
+build_metadata.AdditionalFiles.TargetPath = Q29kZVxWaXN1YWxcUGFnZXNcTGV2ZWxFZGl0b3IucmF6b3I=
+build_metadata.AdditionalFiles.CssScope = 
+
+[C:/Users/helvok/Documents/Studies/CourseProject/TrafficSimulator/Code/Visual/Pages/PlayLevel.razor]
+build_metadata.AdditionalFiles.TargetPath = Q29kZVxWaXN1YWxcUGFnZXNcUGxheUxldmVsLnJhem9y
+build_metadata.AdditionalFiles.CssScope = 
+
+[C:/Users/helvok/Documents/Studies/CourseProject/TrafficSimulator/Code/Visual/Routes.razor]
+build_metadata.AdditionalFiles.TargetPath = Q29kZVxWaXN1YWxcUm91dGVzLnJhem9y
+build_metadata.AdditionalFiles.CssScope = 
+
+[C:/Users/helvok/Documents/Studies/CourseProject/TrafficSimulator/Code/Visual/_Imports.razor]
+build_metadata.AdditionalFiles.TargetPath = Q29kZVxWaXN1YWxcX0ltcG9ydHMucmF6b3I=
+build_metadata.AdditionalFiles.CssScope = 

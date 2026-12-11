@@ -1,0 +1,20 @@
+[
+  {
+    "Id": "05456c35-9552-4d20-9e4d-85174f7a7119",
+    "LevelId": "4ba42ddb-2476-4d5c-a2fc-fc6e3aee90d8",
+    "LevelTitle": "\u041F\u0435\u0440\u0435\u043A\u0440\u0451\u0441\u0442\u043E\u043A",
+    "TicksElapsed": 22,
+    "SwitchesUsed": 3,
+    "Rank": "S",
+    "CompletedAt": "2026-12-11T22:44:21.8227846Z"
+  },
+  {
+    "Id": "66f7bcbf-1221-422c-83d7-9d6b1be4ee32",
+    "LevelId": "7ddc0141-ca73-472e-a568-021dfdc6c673",
+    "LevelTitle": "\u041A\u043E\u043B\u044C\u0446\u0435\u0432\u0430\u044F \u0440\u0430\u0437\u0432\u044F\u0437\u043A\u0430",
+    "TicksElapsed": 28,
+    "SwitchesUsed": 2,
+    "Rank": "S",
+    "CompletedAt": "2026-12-11T22:45:31.5043746Z"
+  }
+]

@@ -1,0 +1,206 @@
+@page "/"
+@rendermode InteractiveServer
+@inject IRepository<GameLevel> LevelRepository
+@inject IRepository<MissionStats> StatsRepository
+@inject NavigationManager Navigation
+
+<PageTitle>Traffic Override // Тактический GPS-радар</PageTitle>
+
+<div class="page-container">
+    <header class="top-header">
+        <div class="brand-block">
+            <span class="brand-tag">GPS-СИМУЛЯТОР ТРАФИКА</span>
+            <h1 class="brand-title">TRAFFIC OVERRIDE // ДИСПЕТЧЕРСКИЙ ПУЛЬТ</h1>
+        </div>
+        <a href="/editor" class="btn btn-primary">+ Создать миссию</a>
+    </header>
+
+    <div class="home-layout">
+        <section class="panel missions-section">
+            <div class="panel-header">
+                <h2>Доступные миссии</h2>
+                <span class="panel-count">@_levels.Count</span>
+            </div>
+
+            @if (_isLoading)
+            {
+                <div class="empty-state">Загрузка списка миссий...</div>
+            }
+            else if (_levels.Count == 0)
+            {
+                <div class="empty-state">
+                    <p>Миссии не найдены. Создайте первую тактическую карту в редакторе.</p>
+                    <a href="/editor" class="btn btn-primary">Открыть редактор</a>
+                </div>
+            }
+            else
+            {
+                <div class="missions-grid">
+                    @foreach (GameLevel level in _levels)
+                    {
+                        <article class="mission-card" @key="level.Id">
+                            <div class="mission-card-top">
+                                <div class="mission-meta">
+                                    <h3 class="mission-title">@level.Title</h3>
+                                    <span class="difficulty-badge @GetDifficultyClass(level.Difficulty)">
+                                        @level.Difficulty
+                                    </span>
+                                </div>
+
+                                <div class="mini-grid" title="Превью карты 12×12">
+                                    @for (int y = 0; y < level.Height; y++)
+                                    {
+                                        @for (int x = 0; x < level.Width; x++)
+                                        {
+                                            int index = y * level.Width + x;
+                                            CellType cell = index < level.FlatCells.Count
+                                                ? (CellType)level.FlatCells[index]
+                                                : CellType.Empty;
+                                            <div class="mini-cell @GetMiniCellClass(cell)"></div>
+                                        }
+                                    }
+                                </div>
+                            </div>
+
+                            <div class="mission-telemetry">
+                                <span>Норма: <strong>@level.ParTicks</strong> тик.</span>
+                                <span>Угроз: <strong>@level.InitialEnemies.Count</strong></span>
+                                <span>Устройств: <strong>@level.InitialDevices.Count</strong></span>
+                            </div>
+
+                            <div class="mission-actions">
+                                <a href="/play/@level.Id" class="btn btn-success btn-sm">Играть</a>
+                                <a href="/editor/@level.Id" class="btn btn-secondary btn-sm">Редактировать</a>
+                                <button type="button"
+                                        class="btn btn-danger btn-sm"
+                                        @onclick="() => DeleteLevelAsync(level.Id)">
+                                    Удалить
+                                </button>
+                            </div>
+                        </article>
+                    }
+                </div>
+            }
+        </section>
+
+        <aside class="panel records-section">
+            <div class="panel-header">
+                <h2>Таблица результатов</h2>
+                <span class="panel-count">@_records.Count</span>
+            </div>
+
+            @if (_records.Count == 0)
+            {
+                <div class="empty-state">Пока нет завершённых миссий. Пройдите любой уровень!</div>
+            }
+            else
+            {
+                <div class="records-table-wrapper">
+                    <table class="records-table">
+                        <thead>
+                            <tr>
+                                <th>Ранг</th>
+                                <th>Миссия</th>
+                                <th>Тики</th>
+                                <th>Перекл.</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (MissionStats record in _records)
+                            {
+                                <tr @key="record.Id">
+                                    <td>
+                                        <span class="rank-badge @GetRankClass(record.Rank)">@record.Rank</span>
+                                    </td>
+                                    <td class="record-title">@record.LevelTitle</td>
+                                    <td class="mono">@record.TicksElapsed</td>
+                                    <td class="mono">@record.SwitchesUsed</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </aside>
+    </div>
+</div>
+
+@code {
+    private List<GameLevel> _levels = new List<GameLevel>();
+    private List<MissionStats> _records = new List<MissionStats>();
+    private bool _isLoading = true;
+
+    /// <summary>
+    /// Загружает список уровней и таблицу рекордов при инициализации главной страницы.
+    /// </summary>
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadDataAsync();
+    }
+
+    /// <summary>
+    /// Обновляет списки миссий и последних прохождений из JSON-репозиториев.
+    /// </summary>
+    private async Task LoadDataAsync()
+    {
+        _isLoading = true;
+        _levels = await LevelRepository.GetAllAsync();
+        List<MissionStats> allStats = await StatsRepository.GetAllAsync();
+        _records = allStats
+            .OrderByDescending(stat => stat.CompletedAt)
+            .Take(20)
+            .ToList();
+        _isLoading = false;
+    }
+
+    /// <summary>
+    /// Удаляет выбранный уровень из хранилища и обновляет интерфейс.
+    /// </summary>
+    /// <param name="levelId">Идентификатор удаляемого уровня.</param>
+    private async Task DeleteLevelAsync(Guid levelId)
+    {
+        await LevelRepository.DeleteAsync(level => level.Id == levelId);
+        await LoadDataAsync();
+    }
+
+    /// <summary>
+    /// Возвращает CSS-класс цветного бейджа сложности.
+    /// </summary>
+    private static string GetDifficultyClass(string difficulty)
+    {
+        return difficulty switch
+        {
+            "Легко" => "diff-easy",
+            "Средне" => "diff-medium",
+            "Хардкор" => "diff-hard",
+            _ => "diff-easy"
+        };
+    }
+
+    /// <summary>
+    /// Возвращает CSS-класс клетки для мини-превью карты 12×12.
+    /// </summary>
+    private static string GetMiniCellClass(CellType cell)
+    {
+        return cell switch
+        {
+            CellType.Road => "mini-road",
+            CellType.Start => "mini-start",
+            CellType.Finish => "mini-finish",
+            _ => "mini-empty"
+        };
+    }
+
+    /// <summary>
+    /// Возвращает CSS-класс бейджа итогового ранга.
+    /// </summary>
+    private static string GetRankClass(string rank)
+    {
+        return rank switch
+        {
+            "S" => "rank-s",
+            "A" => "rank-a",
+            _ => "rank-b"
+        };
+    }
+}

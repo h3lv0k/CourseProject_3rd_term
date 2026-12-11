@@ -1,0 +1,437 @@
+@page "/editor"
+@page "/editor/{LevelId:guid}"
+@rendermode InteractiveServer
+@inject IRepository<GameLevel> LevelRepository
+@inject NavigationManager Navigation
+
+<PageTitle>@(_isEditMode ? "Редактирование миссии" : "Создание миссии") // Traffic Override</PageTitle>
+
+<div class="page-container">
+    <header class="top-header">
+        <div class="brand-block">
+            <span class="brand-tag">КОНСТРУКТОР УРОВНЕЙ // CRUD</span>
+            <h1 class="brand-title">@(_isEditMode ? "Редактирование миссии" : "Новая тактическая миссия")</h1>
+        </div>
+        <a href="/" class="btn btn-secondary">В меню</a>
+    </header>
+
+    @if (_notFound)
+    {
+        <div class="panel empty-state">
+            <p>Редактируемый уровень не найден.</p>
+            <a href="/" class="btn btn-primary">Вернуться на главную</a>
+        </div>
+    }
+    else
+    {
+        <div class="editor-layout">
+            <div class="panel board-panel">
+                <div class="radar-wrapper">
+                    <div class="axis-corner"></div>
+                    <div class="axis-top">
+                        @for (int x = 0; x < GridSize; x++)
+                        {
+                            <span>@AxisLetters[x]</span>
+                        }
+                    </div>
+
+                    <div class="axis-left">
+                        @for (int y = 0; y < GridSize; y++)
+                        {
+                            <span>@(y + 1)</span>
+                        }
+                    </div>
+
+                    <div class="editor-grid">
+                        @for (int y = 0; y < GridSize; y++)
+                        {
+                            @for (int x = 0; x < GridSize; x++)
+                            {
+                                GridPoint point = new GridPoint(x, y);
+                                CellType cell = _cells[x, y];
+                                TrafficDevice? device = _devices.FirstOrDefault(d => d.Position == point);
+                                Vehicle? enemy = _enemies.FirstOrDefault(e => e.Position == point);
+
+                                <button type="button"
+                                        class="editor-cell @GetCellClass(cell)"
+                                        @onclick="() => ApplyBrush(point)">
+                                    @if (cell == CellType.Start)
+                                    {
+                                        <span class="cell-marker marker-start">A</span>
+                                    }
+                                    else if (cell == CellType.Finish)
+                                    {
+                                        <span class="cell-marker marker-finish">B</span>
+                                    }
+
+                                    @if (device is TrafficLight)
+                                    {
+                                        <span class="traffic-light light-green editor-device"></span>
+                                    }
+                                    else if (device is RetractableBollard)
+                                    {
+                                        <span class="bollard-bar bollard-active editor-device"></span>
+                                    }
+
+                                    @if (enemy is PatrolEnemy patrol)
+                                    {
+                                        <span class="editor-enemy vehicle-patrol">
+                                            <span class="patrol-arrow">@GetDirectionArrow(patrol.CurrentDirection)</span>
+                                        </span>
+                                    }
+                                    else if (enemy is InterceptorEnemy)
+                                    {
+                                        <span class="editor-enemy vehicle-interceptor">
+                                            <span class="interceptor-diamond"></span>
+                                        </span>
+                                    }
+                                </button>
+                            }
+                        }
+                    </div>
+                </div>
+            </div>
+
+            <aside class="panel editor-sidebar">
+                <div class="panel-header">
+                    <h2>Параметры уровня</h2>
+                </div>
+
+                <div class="form-stack">
+                    <label class="form-field">
+                        <span>Название миссии</span>
+                        <input type="text" class="input-control" @bind="_title" placeholder="Например: Ночной перехват" />
+                    </label>
+
+                    <div class="form-row">
+                        <label class="form-field">
+                            <span>Сложность</span>
+                            <select class="input-control" @bind="_difficulty">
+                                <option value="Легко">Легко</option>
+                                <option value="Средне">Средне</option>
+                                <option value="Хардкор">Хардкор</option>
+                            </select>
+                        </label>
+
+                        <label class="form-field">
+                            <span>Эталон (ParTicks)</span>
+                            <input type="number" class="input-control" min="5" max="500" @bind="_parTicks" />
+                        </label>
+                    </div>
+                </div>
+
+                <div class="palette-section">
+                    <h3>Палитра инструментов</h3>
+                    <div class="brush-grid">
+                        <button type="button" class="brush-chip @GetBrushClass("road")" @onclick='() => _selectedBrush = "road"'>
+                            <span class="chip-swatch swatch-road"></span> Дорога
+                        </button>
+                        <button type="button" class="brush-chip @GetBrushClass("empty")" @onclick='() => _selectedBrush = "empty"'>
+                            <span class="chip-swatch swatch-wall"></span> Здание/Блок
+                        </button>
+                        <button type="button" class="brush-chip @GetBrushClass("start")" @onclick='() => _selectedBrush = "start"'>
+                            <span class="chip-swatch swatch-start">A</span> Старт (А)
+                        </button>
+                        <button type="button" class="brush-chip @GetBrushClass("finish")" @onclick='() => _selectedBrush = "finish"'>
+                            <span class="chip-swatch swatch-finish">B</span> Финиш (Б)
+                        </button>
+                        <button type="button" class="brush-chip @GetBrushClass("light")" @onclick='() => _selectedBrush = "light"'>
+                            <span class="chip-swatch swatch-light"></span> Светофор
+                        </button>
+                        <button type="button" class="brush-chip @GetBrushClass("bollard")" @onclick='() => _selectedBrush = "bollard"'>
+                            <span class="chip-swatch swatch-bollard"></span> Барьер
+                        </button>
+                        <button type="button" class="brush-chip @GetBrushClass("patrol")" @onclick='() => _selectedBrush = "patrol"'>
+                            <span class="chip-swatch swatch-patrol">→</span> Патруль
+                        </button>
+                        <button type="button" class="brush-chip @GetBrushClass("interceptor")" @onclick='() => _selectedBrush = "interceptor"'>
+                            <span class="chip-swatch swatch-interceptor">◆</span> Перехватчик
+                        </button>
+                        <button type="button" class="brush-chip brush-wide @GetBrushClass("eraser")" @onclick='() => _selectedBrush = "eraser"'>
+                            <span class="chip-swatch swatch-eraser">✕</span> Ластик (удалить объект / очистить клетку)
+                        </button>
+                    </div>
+                    <p class="hint-text">
+                        Повторный клик кистью «Патруль» по существующему патрулю поворачивает направление на 90° по часовой стрелке.
+                    </p>
+                </div>
+
+                @if (!string.IsNullOrWhiteSpace(_validationError))
+                {
+                    <div class="validation-error" role="alert">
+                        <strong>Ошибка валидации:</strong> @_validationError
+                    </div>
+                }
+
+                <div class="editor-actions">
+                    <button type="button" class="btn btn-primary" @onclick="SaveLevelAsync">
+                        Сохранить уровень
+                    </button>
+                    <a href="/" class="btn btn-secondary">Отмена</a>
+                </div>
+            </aside>
+        </div>
+    }
+</div>
+
+@code {
+    private const int GridSize = GameGrid.DefaultSize;
+    private const string AxisLetters = "ABCDEFGHIJKL";
+
+    /// <summary>
+    /// Необязательный идентификатор уровня при открытии редактора в режиме редактирования.
+    /// </summary>
+    [Parameter]
+    public Guid? LevelId { get; set; }
+
+    private readonly CellType[,] _cells = new CellType[GridSize, GridSize];
+    private List<TrafficDevice> _devices = new List<TrafficDevice>();
+    private List<Vehicle> _enemies = new List<Vehicle>();
+
+    private string _title = string.Empty;
+    private string _difficulty = "Легко";
+    private int _parTicks = 30;
+    private string _selectedBrush = "road";
+    private string? _validationError;
+
+    private bool _isEditMode;
+    private bool _notFound;
+    private Guid _editingId;
+
+    /// <summary>
+    /// Инициализирует редактор для создания новой или редактирования существующей миссии.
+    /// </summary>
+    protected override async Task OnParametersSetAsync()
+    {
+        _validationError = null;
+        _notFound = false;
+        ClearWorkingMap();
+
+        if (LevelId.HasValue)
+        {
+            List<GameLevel> levels = await LevelRepository.GetAllAsync();
+            GameLevel? existing = levels.FirstOrDefault(l => l.Id == LevelId.Value);
+            if (existing == null)
+            {
+                _notFound = true;
+                return;
+            }
+
+            _isEditMode = true;
+            _editingId = existing.Id;
+            _title = existing.Title;
+            _difficulty = existing.Difficulty;
+            _parTicks = existing.ParTicks;
+
+            GameGrid grid = existing.BuildGrid();
+            for (int y = 0; y < GridSize; y++)
+            {
+                for (int x = 0; x < GridSize; x++)
+                {
+                    _cells[x, y] = grid.Cells[x, y];
+                }
+            }
+
+            _devices = existing.InitialDevices.Select(d => d.Clone()).ToList();
+            _enemies = existing.InitialEnemies.Select(e => e.Clone()).ToList();
+        }
+        else
+        {
+            _isEditMode = false;
+            _editingId = Guid.NewGuid();
+            _title = string.Empty;
+            _difficulty = "Легко";
+            _parTicks = 30;
+        }
+    }
+
+    /// <summary>
+    /// Применяет выбранную кисть палитры к клетке редактора.
+    /// </summary>
+    /// <param name="point">Координата клетки, по которой выполнен клик.</param>
+    private void ApplyBrush(GridPoint point)
+    {
+        _validationError = null;
+
+        switch (_selectedBrush)
+        {
+            case "road":
+                _cells[point.X, point.Y] = CellType.Road;
+                break;
+
+            case "empty":
+                _cells[point.X, point.Y] = CellType.Empty;
+                RemoveEntitiesAt(point);
+                break;
+
+            case "start":
+                _cells[point.X, point.Y] = CellType.Start;
+                RemoveEntitiesAt(point);
+                break;
+
+            case "finish":
+                _cells[point.X, point.Y] = CellType.Finish;
+                RemoveEntitiesAt(point);
+                break;
+
+            case "light":
+                EnsureRoadCell(point);
+                _devices.RemoveAll(d => d.Position == point);
+                _devices.Add(new TrafficLight(point, isBlocking: false));
+                break;
+
+            case "bollard":
+                EnsureRoadCell(point);
+                _devices.RemoveAll(d => d.Position == point);
+                _devices.Add(new RetractableBollard(point, isBlocking: false));
+                break;
+
+            case "patrol":
+                EnsureRoadCell(point);
+                Vehicle? existingEnemy = _enemies.FirstOrDefault(e => e.Position == point);
+                if (existingEnemy is PatrolEnemy existingPatrol)
+                {
+                    existingPatrol.CurrentDirection = RotateClockwise(existingPatrol.CurrentDirection);
+                }
+                else
+                {
+                    _enemies.RemoveAll(e => e.Position == point);
+                    _enemies.Add(new PatrolEnemy(point, Direction.Right));
+                }
+                break;
+
+            case "interceptor":
+                EnsureRoadCell(point);
+                _enemies.RemoveAll(e => e.Position == point);
+                _enemies.Add(new InterceptorEnemy(point, Direction.Left));
+                break;
+
+            case "eraser":
+                bool removedAny = RemoveEntitiesAt(point);
+                if (!removedAny)
+                {
+                    _cells[point.X, point.Y] = CellType.Empty;
+                }
+                break;
+        }
+    }
+
+    /// <summary>
+    /// Валидирует карту в блоке try-catch и сохраняет миссию в JSON-репозиторий.
+    /// </summary>
+    private async Task SaveLevelAsync()
+    {
+        _validationError = null;
+
+        try
+        {
+            List<int> flatCells = new List<int>(GridSize * GridSize);
+            for (int y = 0; y < GridSize; y++)
+            {
+                for (int x = 0; x < GridSize; x++)
+                {
+                    flatCells.Add((int)_cells[x, y]);
+                }
+            }
+
+            GameLevel level = new GameLevel
+            {
+                Id = _editingId,
+                Title = _title.Trim(),
+                Difficulty = _difficulty,
+                Width = GridSize,
+                Height = GridSize,
+                ParTicks = _parTicks > 0 ? _parTicks : 30,
+                FlatCells = flatCells,
+                InitialDevices = _devices.Select(d => d.Clone()).ToList(),
+                InitialEnemies = _enemies.Select(e => e.Clone()).ToList()
+            };
+
+            level.Validate();
+
+            if (_isEditMode)
+            {
+                await LevelRepository.UpdateAsync(level, existing => existing.Id == level.Id);
+            }
+            else
+            {
+                await LevelRepository.AddAsync(level);
+            }
+
+            Navigation.NavigateTo("/");
+        }
+        catch (LevelValidationException ex)
+        {
+            _validationError = ex.Message;
+        }
+    }
+
+    private void ClearWorkingMap()
+    {
+        for (int y = 0; y < GridSize; y++)
+        {
+            for (int x = 0; x < GridSize; x++)
+            {
+                _cells[x, y] = CellType.Empty;
+            }
+        }
+
+        _devices.Clear();
+        _enemies.Clear();
+    }
+
+    private void EnsureRoadCell(GridPoint point)
+    {
+        if (_cells[point.X, point.Y] == CellType.Empty)
+        {
+            _cells[point.X, point.Y] = CellType.Road;
+        }
+    }
+
+    private bool RemoveEntitiesAt(GridPoint point)
+    {
+        int removedDevices = _devices.RemoveAll(d => d.Position == point);
+        int removedEnemies = _enemies.RemoveAll(e => e.Position == point);
+        return removedDevices > 0 || removedEnemies > 0;
+    }
+
+    private static Direction RotateClockwise(Direction direction)
+    {
+        return direction switch
+        {
+            Direction.Up => Direction.Right,
+            Direction.Right => Direction.Down,
+            Direction.Down => Direction.Left,
+            Direction.Left => Direction.Up,
+            _ => Direction.Right
+        };
+    }
+
+    private static string GetDirectionArrow(Direction direction)
+    {
+        return direction switch
+        {
+            Direction.Up => "↑",
+            Direction.Right => "→",
+            Direction.Down => "↓",
+            Direction.Left => "←",
+            _ => "→"
+        };
+    }
+
+    private static string GetCellClass(CellType cell)
+    {
+        return cell switch
+        {
+            CellType.Road => "cell-road",
+            CellType.Start => "cell-road cell-start",
+            CellType.Finish => "cell-road cell-finish",
+            _ => "cell-wall"
+        };
+    }
+
+    private string GetBrushClass(string brushName)
+    {
+        return _selectedBrush == brushName ? "brush-active" : string.Empty;
+    }
+}
