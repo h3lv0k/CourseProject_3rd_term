@@ -72,6 +72,6 @@
 
 ## 6. Хранилище данных и Generics (`Storage/`)
 - `IEntity.cs`: интерфейс со свойством `Guid Id { get; set; }`.
-- `IRepository<T>.cs` (`public interface IRepository<T> where T : class`): методы `GetAllAsync()`, `AddAsync(T entity)`, `UpdateAsync(T entity, Func<T, bool> predicate)`, `DeleteAsync(Func<T, bool> predicate)`.
-- `JsonFileRepository<T>.cs` (`public class JsonFileRepository<T> : IRepository<T> where T : class`): потокобезопасное хранилище с использованием `SemaphoreSlim(1, 1)` и `System.Text.Json` (файлы `Data/levels.json` и `Data/records.json`).
+- `IRepository<T>.cs` (`public interface IRepository<T> where T : IEntity`): методы `GetAllAsync()`, `AddAsync(T entity)`, `UpdateAsync(T entity, Func<T, bool> predicate)`, `DeleteAsync(Func<T, bool> predicate)`.
+- `JsonFileRepository<T>.cs` (`public class JsonFileRepository<T> : IRepository<T> where T : IEntity`): потокобезопасное хранилище с использованием `SemaphoreSlim(1, 1)` и `System.Text.Json` (файлы `Data/levels.json` и `Data/records.json`).
 - `DefaultLevelsSeeder.cs`: при первом запуске записывает 3 готовых сбалансированных уровня в `levels.json`, если хранилище пустое.
