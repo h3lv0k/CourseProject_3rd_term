@@ -4,170 +4,174 @@
 @inject IRepository<GameLevel> LevelRepository
 @inject NavigationManager Navigation
 
-<PageTitle>@(_isEditMode ? "Редактирование миссии" : "Создание миссии") // Traffic Override</PageTitle>
+<PageTitle>LEVEL_EDITOR // TRAFFIC_OVERRIDE_TERMINAL</PageTitle>
 
-<div class="page-container">
-    <header class="top-header">
-        <div class="brand-block">
-            <span class="brand-tag">КОНСТРУКТОР УРОВНЕЙ // CRUD</span>
-            <h1 class="brand-title">@(_isEditMode ? "Редактирование миссии" : "Новая тактическая миссия")</h1>
+<div class="terminal-container">
+    <header class="terminal-header">
+        <div class="header-prompt">
+            <span class="prompt-line">&gt; MODE: @(_isEditMode ? "EDIT_CONTRACT" : "CREATE_CONTRACT") // MATRIX_12x12</span>
         </div>
-        <a href="/" class="btn btn-secondary">В меню</a>
+        <a href="/" class="cmd-btn">[ ВЫХОД ]</a>
     </header>
 
     @if (_notFound)
     {
-        <div class="panel empty-state">
-            <p>Редактируемый уровень не найден.</p>
-            <a href="/" class="btn btn-primary">Вернуться на главную</a>
+        <div class="terminal-box terminal-empty">
+            <p>&gt; [ERROR]: РЕДАКТИРУЕМЫЙ УРОВЕНЬ НЕ НАЙДЕН.</p>
+            <a href="/" class="cmd-btn">[ ВЫХОД ]</a>
         </div>
     }
     else
     {
-        <div class="editor-layout">
-            <div class="panel board-panel">
-                <div class="radar-wrapper">
-                    <div class="axis-corner"></div>
-                    <div class="axis-top">
+        <div class="terminal-play-grid">
+            <section class="terminal-box matrix-box">
+                <div class="matrix-shell">
+                    <div class="matrix-corner">Y\X</div>
+                    <div class="matrix-axis-x">
                         @for (int x = 0; x < GridSize; x++)
                         {
-                            <span>@AxisLetters[x]</span>
+                            <span>@x.ToString("D2")</span>
                         }
                     </div>
 
-                    <div class="axis-left">
+                    <div class="matrix-axis-y">
                         @for (int y = 0; y < GridSize; y++)
                         {
-                            <span>@(y + 1)</span>
+                            <span>@y.ToString("D2")</span>
                         }
                     </div>
 
-                    <div class="editor-grid">
-                        @for (int y = 0; y < GridSize; y++)
-                        {
-                            @for (int x = 0; x < GridSize; x++)
+                    <table class="ascii-matrix" cellspacing="0" cellpadding="0">
+                        <tbody>
+                            @for (int y = 0; y < GridSize; y++)
                             {
-                                GridPoint point = new GridPoint(x, y);
-                                CellType cell = _cells[x, y];
-                                TrafficDevice? device = _devices.FirstOrDefault(d => d.Position == point);
-                                Vehicle? enemy = _enemies.FirstOrDefault(e => e.Position == point);
+                                <tr>
+                                    @for (int x = 0; x < GridSize; x++)
+                                    {
+                                        GridPoint point = new GridPoint(x, y);
+                                        CellType cell = _cells[x, y];
+                                        TrafficDevice? device = _devices.FirstOrDefault(d => d.Position == point);
+                                        Vehicle? enemy = _enemies.FirstOrDefault(e => e.Position == point);
 
-                                <button type="button"
-                                        class="editor-cell @GetCellClass(cell)"
-                                        @onclick="() => ApplyBrush(point)">
-                                    @if (cell == CellType.Start)
-                                    {
-                                        <span class="cell-marker marker-start">A</span>
+                                        <td class="ascii-cell cell-editor @(cell == CellType.Empty ? "cell-empty" : "cell-road")"
+                                            @onclick="() => ApplyBrush(point)">
+                                            @if (enemy is PatrolEnemy patrol)
+                                            {
+                                                <span class="sym-patrol">■@GetDirectionArrow(patrol.CurrentDirection)</span>
+                                            }
+                                            else if (enemy is InterceptorEnemy)
+                                            {
+                                                <span class="sym-interceptor">◆</span>
+                                            }
+                                            else if (device is TrafficLight)
+                                            {
+                                                <span class="sym-light-green">●</span>
+                                            }
+                                            else if (device is RetractableBollard)
+                                            {
+                                                <span class="sym-bollard-down">═</span>
+                                            }
+                                            else if (cell == CellType.Start)
+                                            {
+                                                <span class="sym-start">[A]</span>
+                                            }
+                                            else if (cell == CellType.Finish)
+                                            {
+                                                <span class="sym-finish">[B]</span>
+                                            }
+                                            else if (cell == CellType.Road)
+                                            {
+                                                <span class="sym-road">·</span>
+                                            }
+                                            else
+                                            {
+                                                <span class="sym-wall">#</span>
+                                            }
+                                        </td>
                                     }
-                                    else if (cell == CellType.Finish)
-                                    {
-                                        <span class="cell-marker marker-finish">B</span>
-                                    }
-
-                                    @if (device is TrafficLight)
-                                    {
-                                        <span class="traffic-light light-green editor-device"></span>
-                                    }
-                                    else if (device is RetractableBollard)
-                                    {
-                                        <span class="bollard-bar bollard-active editor-device"></span>
-                                    }
-
-                                    @if (enemy is PatrolEnemy patrol)
-                                    {
-                                        <span class="editor-enemy vehicle-patrol">
-                                            <span class="patrol-arrow">@GetDirectionArrow(patrol.CurrentDirection)</span>
-                                        </span>
-                                    }
-                                    else if (enemy is InterceptorEnemy)
-                                    {
-                                        <span class="editor-enemy vehicle-interceptor">
-                                            <span class="interceptor-diamond"></span>
-                                        </span>
-                                    }
-                                </button>
+                                </tr>
                             }
-                        }
-                    </div>
+                        </tbody>
+                    </table>
                 </div>
-            </div>
+            </section>
 
-            <aside class="panel editor-sidebar">
-                <div class="panel-header">
-                    <h2>Параметры уровня</h2>
+            <aside class="terminal-box control-box">
+                <div class="box-header">
+                    <span>&gt; ПАРАМЕТРЫ_КОНТРАКТА</span>
                 </div>
 
-                <div class="form-stack">
-                    <label class="form-field">
-                        <span>Название миссии</span>
-                        <input type="text" class="input-control" @bind="_title" placeholder="Например: Ночной перехват" />
+                <div class="terminal-form">
+                    <label class="term-field">
+                        <span>&gt; ИМЯ_МИССИИ:</span>
+                        <input type="text" class="term-input" @bind="_title" placeholder="Введите название..." />
                     </label>
 
-                    <div class="form-row">
-                        <label class="form-field">
-                            <span>Сложность</span>
-                            <select class="input-control" @bind="_difficulty">
+                    <div class="term-form-row">
+                        <label class="term-field">
+                            <span>&gt; СЛОЖНОСТЬ:</span>
+                            <select class="term-input" @bind="_difficulty">
                                 <option value="Легко">Легко</option>
                                 <option value="Средне">Средне</option>
                                 <option value="Хардкор">Хардкор</option>
                             </select>
                         </label>
 
-                        <label class="form-field">
-                            <span>Эталон (ParTicks)</span>
-                            <input type="number" class="input-control" min="5" max="500" @bind="_parTicks" />
+                        <label class="term-field">
+                            <span>&gt; PAR_TICKS:</span>
+                            <input type="number" class="term-input" min="5" max="500" @bind="_parTicks" />
                         </label>
                     </div>
                 </div>
 
-                <div class="palette-section">
-                    <h3>Палитра инструментов</h3>
-                    <div class="brush-grid">
-                        <button type="button" class="brush-chip @GetBrushClass("road")" @onclick='() => _selectedBrush = "road"'>
-                            <span class="chip-swatch swatch-road"></span> Дорога
+                <div class="brush-section">
+                    <div class="legend-header">&gt; ИНСТРУМЕНТЫ_КИСТИ:</div>
+                    <div class="terminal-brushes">
+                        <button type="button" class="brush-cmd @GetBrushClass("road")" @onclick='() => _selectedBrush = "road"'>
+                            [ · ] ДОРОГА
                         </button>
-                        <button type="button" class="brush-chip @GetBrushClass("empty")" @onclick='() => _selectedBrush = "empty"'>
-                            <span class="chip-swatch swatch-wall"></span> Здание/Блок
+                        <button type="button" class="brush-cmd @GetBrushClass("empty")" @onclick='() => _selectedBrush = "empty"'>
+                            [ # ] СТЕНА
                         </button>
-                        <button type="button" class="brush-chip @GetBrushClass("start")" @onclick='() => _selectedBrush = "start"'>
-                            <span class="chip-swatch swatch-start">A</span> Старт (А)
+                        <button type="button" class="brush-cmd @GetBrushClass("start")" @onclick='() => _selectedBrush = "start"'>
+                            [ A ] СТАРТ
                         </button>
-                        <button type="button" class="brush-chip @GetBrushClass("finish")" @onclick='() => _selectedBrush = "finish"'>
-                            <span class="chip-swatch swatch-finish">B</span> Финиш (Б)
+                        <button type="button" class="brush-cmd @GetBrushClass("finish")" @onclick='() => _selectedBrush = "finish"'>
+                            [ B ] ФИНИШ
                         </button>
-                        <button type="button" class="brush-chip @GetBrushClass("light")" @onclick='() => _selectedBrush = "light"'>
-                            <span class="chip-swatch swatch-light"></span> Светофор
+                        <button type="button" class="brush-cmd @GetBrushClass("light")" @onclick='() => _selectedBrush = "light"'>
+                            [ ● ] СВЕТОФОР
                         </button>
-                        <button type="button" class="brush-chip @GetBrushClass("bollard")" @onclick='() => _selectedBrush = "bollard"'>
-                            <span class="chip-swatch swatch-bollard"></span> Барьер
+                        <button type="button" class="brush-cmd @GetBrushClass("bollard")" @onclick='() => _selectedBrush = "bollard"'>
+                            [ ═ ] БОЛЛАРД
                         </button>
-                        <button type="button" class="brush-chip @GetBrushClass("patrol")" @onclick='() => _selectedBrush = "patrol"'>
-                            <span class="chip-swatch swatch-patrol">→</span> Патруль
+                        <button type="button" class="brush-cmd @GetBrushClass("patrol")" @onclick='() => _selectedBrush = "patrol"'>
+                            [ ■ ] ПАТРУЛЬ
                         </button>
-                        <button type="button" class="brush-chip @GetBrushClass("interceptor")" @onclick='() => _selectedBrush = "interceptor"'>
-                            <span class="chip-swatch swatch-interceptor">◆</span> Перехватчик
+                        <button type="button" class="brush-cmd @GetBrushClass("interceptor")" @onclick='() => _selectedBrush = "interceptor"'>
+                            [ ◆ ] ПЕРЕХВАТЧИК
                         </button>
-                        <button type="button" class="brush-chip brush-wide @GetBrushClass("eraser")" @onclick='() => _selectedBrush = "eraser"'>
-                            <span class="chip-swatch swatch-eraser">✕</span> Ластик (удалить объект / очистить клетку)
+                        <button type="button" class="brush-cmd brush-wide @GetBrushClass("eraser")" @onclick='() => _selectedBrush = "eraser"'>
+                            [ ✕ ] ЛАСТИК (СНЯТЬ ОБЪЕКТ / ОЧИСТИТЬ УЗЕЛ)
                         </button>
                     </div>
-                    <p class="hint-text">
-                        Повторный клик кистью «Патруль» по существующему патрулю поворачивает направление на 90° по часовой стрелке.
-                    </p>
+                    <div class="terminal-hint">
+                        &gt; ПОВТОРНЫЙ КЛИК КИСТЬЮ [ ■ ] ПО ПАТРУЛЮ ПОВОРАЧИВАЕТ НАПРАВЛЕНИЕ НА 90°.
+                    </div>
                 </div>
 
                 @if (!string.IsNullOrWhiteSpace(_validationError))
                 {
-                    <div class="validation-error" role="alert">
-                        <strong>Ошибка валидации:</strong> @_validationError
+                    <div class="terminal-error" role="alert">
+                        [ERROR]: @_validationError
                     </div>
                 }
 
-                <div class="editor-actions">
-                    <button type="button" class="btn btn-primary" @onclick="SaveLevelAsync">
-                        Сохранить уровень
+                <div class="editor-commands">
+                    <button type="button" class="cmd-btn cmd-cyan" @onclick="SaveLevelAsync">
+                        [ СОХРАНИТЬ_УРОВЕНЬ ]
                     </button>
-                    <a href="/" class="btn btn-secondary">Отмена</a>
+                    <a href="/" class="cmd-btn cmd-alert">[ ОТМЕНА ]</a>
                 </div>
             </aside>
         </div>
@@ -176,10 +180,9 @@
 
 @code {
     private const int GridSize = GameGrid.DefaultSize;
-    private const string AxisLetters = "ABCDEFGHIJKL";
 
     /// <summary>
-    /// Необязательный идентификатор уровня при открытии редактора в режиме редактирования.
+    /// Необязательный идентификатор уровня при редактировании существующей миссии.
     /// </summary>
     [Parameter]
     public Guid? LevelId { get; set; }
@@ -199,7 +202,7 @@
     private Guid _editingId;
 
     /// <summary>
-    /// Инициализирует редактор для создания новой или редактирования существующей миссии.
+    /// Инициализирует данные редактора для нового или существующего уровня.
     /// </summary>
     protected override async Task OnParametersSetAsync()
     {
@@ -246,9 +249,8 @@
     }
 
     /// <summary>
-    /// Применяет выбранную кисть палитры к клетке редактора.
+    /// Применяет выбранную кисть к указанной клетке сетки редактора.
     /// </summary>
-    /// <param name="point">Координата клетки, по которой выполнен клик.</param>
     private void ApplyBrush(GridPoint point)
     {
         _validationError = null;
@@ -317,7 +319,7 @@
     }
 
     /// <summary>
-    /// Валидирует карту в блоке try-catch и сохраняет миссию в JSON-репозиторий.
+    /// Выполняет валидацию карты через <see cref="GameLevel.Validate"/> и сохраняет уровень в репозиторий.
     /// </summary>
     private async Task SaveLevelAsync()
     {
@@ -419,19 +421,8 @@
         };
     }
 
-    private static string GetCellClass(CellType cell)
-    {
-        return cell switch
-        {
-            CellType.Road => "cell-road",
-            CellType.Start => "cell-road cell-start",
-            CellType.Finish => "cell-road cell-finish",
-            _ => "cell-wall"
-        };
-    }
-
     private string GetBrushClass(string brushName)
     {
-        return _selectedBrush == brushName ? "brush-active" : string.Empty;
+        return _selectedBrush == brushName ? "brush-selected" : string.Empty;
     }
 }

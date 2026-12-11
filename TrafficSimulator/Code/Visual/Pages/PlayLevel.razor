@@ -3,284 +3,181 @@
 @implements IDisposable
 @inject IRepository<GameLevel> LevelRepository
 @inject SimulationEngine Engine
-@inject NavigationManager Navigation
 
-<PageTitle>@(Engine.Level?.Title ?? "Игровая сессия") // Traffic Override</PageTitle>
+<PageTitle>TERMINAL_RUN // @(Engine.Level?.Title ?? "SIMULATION")</PageTitle>
 
-<div class="page-container">
-    <header class="top-header">
-        <div class="brand-block">
-            <span class="brand-tag">ТАКТИЧЕСКИЙ РАДАР // СИМУЛЯЦИЯ</span>
-            <h1 class="brand-title">@(Engine.Level?.Title ?? "Загрузка миссии...")</h1>
-        </div>
-        <div class="header-actions">
+<div class="terminal-container">
+    <header class="terminal-header">
+        <div class="header-prompt">
+            <span class="prompt-line">&gt; EXEC_MISSION: @(Engine.Level?.Title ?? "LOADING...")</span>
             @if (Engine.Level != null)
             {
-                <span class="difficulty-badge @GetDifficultyClass(Engine.Level.Difficulty)">
-                    @Engine.Level.Difficulty
-                </span>
+                <span class="sub-prompt">УРОВЕНЬ_ДОСТУПА: [@Engine.Level.Difficulty.ToUpperInvariant()] // PAR_TICKS: @Engine.Level.ParTicks.ToString("D4")</span>
             }
-            <a href="/" class="btn btn-secondary">В меню</a>
         </div>
+        <a href="/" class="cmd-btn">[ ВЫХОД ]</a>
     </header>
 
     @if (_notFound)
     {
-        <div class="panel empty-state">
-            <p>Запрошенный уровень не найден.</p>
-            <a href="/" class="btn btn-primary">Вернуться на главную</a>
+        <div class="terminal-box terminal-empty">
+            <p>&gt; [ERROR]: КОНТРАКТ НЕ НАЙДЕН В БАЗЕ ДАННЫХ.</p>
+            <a href="/" class="cmd-btn">[ ВЫХОД ]</a>
         </div>
     }
     else if (Engine.Level != null && Engine.Grid != null && Engine.Player != null)
     {
-        <div class="play-layout">
-            <div class="panel board-panel">
-                <div class="radar-wrapper">
-                    <div class="axis-corner"></div>
-                    <div class="axis-top">
+        <div class="terminal-play-grid">
+            <section class="terminal-box matrix-box">
+                <div class="matrix-shell">
+                    <div class="matrix-corner">Y\X</div>
+                    <div class="matrix-axis-x">
                         @for (int x = 0; x < Engine.Grid.Width; x++)
                         {
-                            <span>@AxisLetters[x]</span>
+                            <span>@x.ToString("D2")</span>
                         }
                     </div>
 
-                    <div class="axis-left">
+                    <div class="matrix-axis-y">
                         @for (int y = 0; y < Engine.Grid.Height; y++)
                         {
-                            <span>@(y + 1)</span>
+                            <span>@y.ToString("D2")</span>
                         }
                     </div>
 
-                    <div class="radar-board">
-                        @* Нижний слой: ландшафт 12x12 *@
-                        <div class="grid-layer">
-                            @for (int y = 0; y < Engine.Grid.Height; y++)
-                            {
-                                @for (int x = 0; x < Engine.Grid.Width; x++)
+                    <div class="ascii-matrix-wrapper">
+                        <table class="ascii-matrix" cellspacing="0" cellpadding="0">
+                            <tbody>
+                                @for (int y = 0; y < Engine.Grid.Height; y++)
                                 {
-                                    CellType cell = Engine.Grid.Cells[x, y];
-                                    <div class="grid-cell @GetCellClass(cell)">
-                                        @if (cell == CellType.Start)
+                                    <tr>
+                                        @for (int x = 0; x < Engine.Grid.Width; x++)
                                         {
-                                            <span class="cell-marker marker-start">A</span>
+                                            GridPoint point = new GridPoint(x, y);
+                                            CellType cell = Engine.Grid.Cells[x, y];
+                                            TrafficDevice? device = Engine.Devices.FirstOrDefault(d => d.Position == point);
+                                            Vehicle? vehicle = GetVehicleAt(point);
+
+                                            bool isCooldown = device is RetractableBollard b && !b.IsBlocking && b.RemainingCooldownTicks > 0;
+                                            bool isClickableDevice = device != null && !isCooldown;
+
+                                            <td class="ascii-cell @GetCellClass(cell, device, vehicle) @(isClickableDevice ? "cell-interactive" : string.Empty) @(isCooldown ? "cell-cooldown" : string.Empty)"
+                                                title="@GetCellTitle(cell, device, vehicle)"
+                                                @onclick="() => OnCellClicked(device)">
+                                                @RenderCellContent(cell, device, vehicle)
+                                            </td>
                                         }
-                                        else if (cell == CellType.Finish)
-                                        {
-                                            <span class="cell-marker marker-finish">B</span>
-                                        }
-                                    </div>
+                                    </tr>
                                 }
-                            }
-                        </div>
+                            </tbody>
+                        </table>
 
-                        @* Средний слой: кликабельные устройства управления трафиком *@
-                        <div class="devices-layer">
-                            @foreach (TrafficDevice device in Engine.Devices)
-                            {
-                                string posStyle = $"left: {device.Position.X * 50}px; top: {device.Position.Y * 50}px;";
-                                @if (device is TrafficLight light)
-                                {
-                                    <button type="button"
-                                            @key="light.Id"
-                                            class="device-slot"
-                                            style="@posStyle"
-                                            title="Светофор (клик для переключения)"
-                                            @onclick="() => ToggleDevice(light)">
-                                        <span class="traffic-light @(light.IsBlocking ? "light-red" : "light-green")"></span>
-                                    </button>
-                                }
-                                else if (device is RetractableBollard bollard)
-                                {
-                                    bool isOnCooldown = !bollard.IsBlocking && bollard.RemainingCooldownTicks > 0;
-                                    string bollardClass = bollard.IsBlocking
-                                        ? "bollard-active"
-                                        : isOnCooldown
-                                            ? "bollard-cooldown"
-                                            : "bollard-lowered";
-
-                                    <button type="button"
-                                            @key="bollard.Id"
-                                            class="device-slot @(isOnCooldown ? "slot-disabled" : string.Empty)"
-                                            style="@posStyle"
-                                            disabled="@isOnCooldown"
-                                            title="Выдвижной барьер (клик для переключения)"
-                                            @onclick="() => ToggleDevice(bollard)">
-                                        <span class="bollard-bar @bollardClass">
-                                            @if (bollard.IsBlocking)
-                                            {
-                                                <span class="bollard-badge">@bollard.RemainingActiveTicks</span>
-                                            }
-                                            else if (isOnCooldown)
-                                            {
-                                                <span class="bollard-badge badge-cd">CD:@bollard.RemainingCooldownTicks</span>
-                                            }
-                                        </span>
-                                    </button>
-                                }
-                            }
-                        </div>
-
-                        @* Верхний слой: плавно перемещающиеся транспортные средства без JS *@
-                        <div class="vehicles-layer">
-                            <div @key="Engine.Player.Id"
-                                 class="vehicle-unit vehicle-target"
-                                 style="@GetVehicleTransformStyle(Engine.Player)"
-                                 title="Цель (игрок)">
-                                <span class="vehicle-dot"></span>
-                            </div>
-
-                            @foreach (Vehicle enemy in Engine.Enemies)
-                            {
-                                @if (enemy is PatrolEnemy patrol)
-                                {
-                                    <div @key="patrol.Id"
-                                         class="vehicle-unit vehicle-patrol"
-                                         style="@GetVehicleTransformStyle(patrol)"
-                                         title="Патруль">
-                                        <span class="patrol-arrow">@GetDirectionArrow(patrol.CurrentDirection)</span>
-                                    </div>
-                                }
-                                else if (enemy is InterceptorEnemy interceptor)
-                                {
-                                    <div @key="interceptor.Id"
-                                         class="vehicle-unit vehicle-interceptor"
-                                         style="@GetVehicleTransformStyle(interceptor)"
-                                         title="Перехватчик">
-                                        <span class="interceptor-diamond"></span>
-                                    </div>
-                                }
-                            }
-                        </div>
-
-                        @* Модальное окно завершения миссии *@
                         @if (Engine.Status == GameStatus.Victory || Engine.Status == GameStatus.Defeat)
                         {
-                            <div class="result-overlay">
-                                <div class="result-modal @(Engine.Status == GameStatus.Victory ? "modal-victory" : "modal-defeat")">
+                            <div class="terminal-overlay">
+                                <div class="overlay-box @(Engine.Status == GameStatus.Victory ? "overlay-victory" : "overlay-defeat")">
                                     @if (Engine.Status == GameStatus.Victory)
                                     {
-                                        <span class="result-tag">МИССИЯ ВЫПОЛНЕНА</span>
-                                        <h2>Цель доставлена в точку Б</h2>
-                                        <div class="result-stats">
-                                            <div class="stat-box">
-                                                <span class="stat-label">РАНГ</span>
-                                                <span class="rank-badge rank-lg @GetRankClass(Engine.LastRank)">@Engine.LastRank</span>
-                                            </div>
-                                            <div class="stat-box">
-                                                <span class="stat-label">ТИКИ</span>
-                                                <span class="stat-val mono">@Engine.CurrentTick</span>
-                                            </div>
-                                            <div class="stat-box">
-                                                <span class="stat-label">ПЕРЕКЛ.</span>
-                                                <span class="stat-val mono">@Engine.SwitchesUsed</span>
-                                            </div>
+                                        <div class="overlay-title text-primary">[ КОНТРАКТ_ВЫПОЛНЕН ]</div>
+                                        <p class="overlay-msg">&gt; ЦЕЛЬ УСПЕШНО ДОСТИГЛА УЗЛА [B].</p>
+                                        <div class="overlay-telemetry">
+                                            <span>РАНГ: <strong class="rank-tag @GetRankClass(Engine.LastRank)">[@Engine.LastRank]</strong></span>
+                                            <span>TICK: <strong>@Engine.CurrentTick.ToString("D4")</strong></span>
+                                            <span>SWITCHES: <strong>@Engine.SwitchesUsed.ToString("D2")</strong></span>
                                         </div>
                                     }
                                     else
                                     {
-                                        <span class="result-tag">ТРЕВОГА // ПЕРЕХВАТ</span>
-                                        <h2>Целевой автомобиль перехвачен</h2>
-                                        <p class="result-desc">
-                                            Заезд остановлен на тике <strong class="mono">@Engine.CurrentTick</strong>.
-                                            Попробуйте перекрыть маршрут перехватчика раньше.
-                                        </p>
+                                        <div class="overlay-title text-alert">[ ТРЕВОГА: ПЕРЕХВАТ_ЦЕЛИ ]</div>
+                                        <p class="overlay-msg">&gt; СИГНАЛ ПОТЕРЯН НА ТИКЕ @Engine.CurrentTick.ToString("D4"). ПОВТОРИТЕ ОПЕРАЦИЮ.</p>
                                     }
 
-                                    <div class="result-actions">
-                                        <button type="button" class="btn btn-primary" @onclick="RestartSimulation">
-                                            Рестарт
-                                        </button>
-                                        <a href="/" class="btn btn-secondary">В меню</a>
+                                    <div class="overlay-actions">
+                                        <button type="button" class="cmd-btn cmd-cyan" @onclick="RestartSimulation">[ СБРОС ]</button>
+                                        <a href="/" class="cmd-btn">[ ВЫХОД ]</a>
                                     </div>
                                 </div>
                             </div>
                         }
                     </div>
                 </div>
-            </div>
+            </section>
 
-            <aside class="panel dispatcher-panel">
-                <div class="panel-header">
-                    <h2>Панель диспетчера</h2>
-                    <span class="status-pill @GetStatusClass(Engine.Status)">@GetStatusLabel(Engine.Status)</span>
+            <aside class="terminal-box control-box">
+                <div class="box-header">
+                    <span>&gt; СИСТЕМНЫЙ_ПУЛЬТ</span>
                 </div>
 
-                <div class="telemetry-grid">
-                    <div class="telemetry-card">
-                        <span class="telemetry-label">ТИК СИМУЛЯЦИИ</span>
-                        <span class="telemetry-value mono">@Engine.CurrentTick <small>/ @Engine.Level.ParTicks</small></span>
+                <div class="sys-stats">
+                    <div class="stat-line">
+                        <span>TICK:</span>
+                        <span class="stat-val text-cyan">@Engine.CurrentTick.ToString("D4")</span>
                     </div>
-                    <div class="telemetry-card">
-                        <span class="telemetry-label">ПЕРЕКЛЮЧЕНИЙ</span>
-                        <span class="telemetry-value mono">@Engine.SwitchesUsed</span>
+                    <div class="stat-line">
+                        <span>PAR:</span>
+                        <span class="stat-val">@Engine.Level.ParTicks.ToString("D4")</span>
+                    </div>
+                    <div class="stat-line">
+                        <span>SWITCHES:</span>
+                        <span class="stat-val text-amber">@Engine.SwitchesUsed.ToString("D2")</span>
+                    </div>
+                    <div class="stat-line">
+                        <span>NET_STATUS:</span>
+                        <span class="stat-val @GetStatusClass(Engine.Status)">@GetStatusLabel(Engine.Status)</span>
                     </div>
                 </div>
 
-                <div class="controls-group">
+                <div class="command-grid">
                     <button type="button"
-                            class="btn btn-success"
+                            class="cmd-btn"
                             disabled="@(Engine.Status == GameStatus.Running || Engine.Status == GameStatus.Victory || Engine.Status == GameStatus.Defeat)"
                             @onclick="StartSimulation">
-                        Старт
+                        [ СТАРТ ]
                     </button>
                     <button type="button"
-                            class="btn btn-warning"
+                            class="cmd-btn cmd-amber"
                             disabled="@(Engine.Status != GameStatus.Running)"
                             @onclick="PauseSimulation">
-                        Пауза
+                        [ ПАУЗА ]
                     </button>
                     <button type="button"
-                            class="btn btn-secondary"
+                            class="cmd-btn cmd-cyan"
                             disabled="@(Engine.Status == GameStatus.Running || Engine.Status == GameStatus.Victory || Engine.Status == GameStatus.Defeat)"
                             @onclick="StepOneTickAsync">
-                        Шаг +1
+                        [ ШАГ +1 ]
                     </button>
                     <button type="button"
-                            class="btn btn-primary"
+                            class="cmd-btn cmd-alert"
                             @onclick="RestartSimulation">
-                        Рестарт
+                        [ СБРОС ]
                     </button>
+                    <a href="/" class="cmd-btn cmd-wide">[ ВЫХОД ]</a>
                 </div>
 
-                <div class="legend-block">
-                    <h3>Легенда радара</h3>
-                    <ul class="legend-list">
-                        <li>
-                            <span class="legend-icon"><span class="legend-player"></span></span>
-                            <span>Цель (маршрут A → B)</span>
-                        </li>
-                        <li>
-                            <span class="legend-icon"><span class="legend-patrol">→</span></span>
-                            <span>Патруль (прямолинейный)</span>
-                        </li>
-                        <li>
-                            <span class="legend-icon"><span class="legend-interceptor"></span></span>
-                            <span>Перехватчик (BFS + ускорение по прямой видимости)</span>
-                        </li>
-                        <li>
-                            <span class="legend-icon"><span class="traffic-light light-green"></span></span>
-                            <span>Светофор (клик: зелёный / красный)</span>
-                        </li>
-                        <li>
-                            <span class="legend-icon"><span class="bollard-bar bollard-active legend-bollard"></span></span>
-                            <span>Выдвижной барьер (6 тиков активен, 4 тика откат)</span>
-                        </li>
-                    </ul>
+                <div class="legend-terminal">
+                    <div class="legend-header">&gt; РАСШИФРОВКА_СИМВОЛОВ:</div>
+                    <div class="legend-row"><span class="text-cyan">▲</span> - ЦЕЛЬ (A -&gt; B)</div>
+                    <div class="legend-row"><span class="text-alert">■</span> - ПАТРУЛЬ</div>
+                    <div class="legend-row"><span class="text-alert">◆</span> - ПЕРЕХВАТЧИК</div>
+                    <div class="legend-row"><span class="text-primary">●</span> - СВЕТОФОР (ОТКРЫТ)</div>
+                    <div class="legend-row"><span class="text-alert">✖</span> - СВЕТОФОР (ЗАКРЫТ)</div>
+                    <div class="legend-row"><span class="text-amber">═</span> - БОЛЛАРД (ОПУЩЕН)</div>
+                    <div class="legend-row"><span class="text-amber">[#]</span> - БОЛЛАРД (ПОДНЯТ / ТАЙМЕР)</div>
+                    <div class="legend-row"><span class="text-cyan">[A]</span> / <span class="text-primary">[B]</span> - СТАРТ / ФИНИШ</div>
+                    <div class="legend-row"><span class="sym-road">·</span> / <span class="sym-wall">#</span> - ДОРОГА / СТЕНА</div>
                 </div>
 
-                <p class="hint-text">
-                    Нажимайте на светофоры и барьеры прямо на карте, чтобы управлять потоком трафика в реальном времени или на паузе.
-                </p>
+                <div class="terminal-hint">
+                    &gt; КЛИК ПО УЗЛУ С <span class="text-primary">●</span> / <span class="text-alert">✖</span> / <span class="text-amber">═</span> ПЕРЕКЛЮЧАЕТ ПРОЕЗД.
+                </div>
             </aside>
         </div>
     }
 </div>
 
 @code {
-    private const string AxisLetters = "ABCDEFGHIJKL";
-
     /// <summary>
-    /// Идентификатор запускаемого уровня из маршрута страницы.
+    /// Идентификатор запускаемой миссии.
     /// </summary>
     [Parameter]
     public Guid LevelId { get; set; }
@@ -289,7 +186,7 @@
     private bool _notFound;
 
     /// <summary>
-    /// Загружает выбранный уровень в движок симуляции при открытии страницы или смене идентификатора.
+    /// Инициализирует игровую сессию при открытии страницы или смене идентификатора уровня.
     /// </summary>
     protected override async Task OnParametersSetAsync()
     {
@@ -309,8 +206,29 @@
     }
 
     /// <summary>
-    /// Запускает автоматический цикл симуляции с интервалом 450 мс.
+    /// Возвращает транспортное средство, находящееся в указанной клетке, с приоритетом игрока над врагами.
     /// </summary>
+    private Vehicle? GetVehicleAt(GridPoint point)
+    {
+        if (Engine.Player != null && Engine.Player.Position == point)
+        {
+            return Engine.Player;
+        }
+
+        return Engine.Enemies.FirstOrDefault(enemy => enemy.Position == point);
+    }
+
+    /// <summary>
+    /// Обрабатывает клик по клетке сетки: при наличии устройства переключает его состояние.
+    /// </summary>
+    private void OnCellClicked(TrafficDevice? device)
+    {
+        if (device != null)
+        {
+            Engine.ToggleDevice(device);
+        }
+    }
+
     private void StartSimulation()
     {
         Engine.Start();
@@ -320,56 +238,31 @@
         }
     }
 
-    /// <summary>
-    /// Приостанавливает автоматический цикл симуляции.
-    /// </summary>
     private void PauseSimulation()
     {
         StopTimerLoop();
         Engine.Pause();
     }
 
-    /// <summary>
-    /// Сбрасывает уровень в исходное состояние без перезагрузки страницы.
-    /// </summary>
     private void RestartSimulation()
     {
         StopTimerLoop();
         Engine.Restart();
     }
 
-    /// <summary>
-    /// Выполняет ровно один игровой тик вручную (удобно на паузе для тактики).
-    /// </summary>
     private async Task StepOneTickAsync()
     {
         StopTimerLoop();
         await Engine.StepTickAsync();
     }
 
-    /// <summary>
-    /// Переключает выбранное устройство управления трафиком на карте.
-    /// </summary>
-    /// <param name="device">Устройство трафика, по которому кликнул игрок.</param>
-    private void ToggleDevice(TrafficDevice device)
-    {
-        Engine.ToggleDevice(device);
-    }
-
-    /// <summary>
-    /// Запускает фоновую задачу с таймером <see cref="PeriodicTimer"/> для выполнения тиков симуляции.
-    /// </summary>
     private void StartTimerLoop()
     {
         StopTimerLoop();
         _loopCts = new CancellationTokenSource();
-        CancellationToken token = _loopCts.Token;
-        _ = RunTimerLoopAsync(token);
+        _ = RunTimerLoopAsync(_loopCts.Token);
     }
 
-    /// <summary>
-    /// Останавливает и освобождает текущий токен отмены таймера симуляции.
-    /// </summary>
     private void StopTimerLoop()
     {
         if (_loopCts != null)
@@ -380,10 +273,6 @@
         }
     }
 
-    /// <summary>
-    /// Асинхронный цикл тиков симуляции с шагом 450 мс без использования JavaScript.
-    /// </summary>
-    /// <param name="token">Токен отмены цикла.</param>
     private async Task RunTimerLoopAsync(CancellationToken token)
     {
         using PeriodicTimer timer = new PeriodicTimer(TimeSpan.FromMilliseconds(450));
@@ -418,66 +307,155 @@
         }
         catch (OperationCanceledException)
         {
-            // Ожидаемое завершение цикла при паузе, рестарте или закрытии страницы.
+            // Ожидаемое завершение цикла при паузе, сбросе или выходе со страницы.
         }
     }
 
     /// <summary>
-    /// Вычисляет инлайн-стиль CSS-трансформации для плавного перемещения машины между клетками.
+    /// Отрисовывает содержимое клетки матрицы по приоритету: Машина -&gt; Устройство -&gt; Ландшафт.
     /// </summary>
-    private static string GetVehicleTransformStyle(Vehicle vehicle)
+    private RenderFragment RenderCellContent(CellType cell, TrafficDevice? device, Vehicle? vehicle) => builder =>
     {
-        int pxX = vehicle.Position.X * 50 + 9;
-        int pxY = vehicle.Position.Y * 50 + 9;
-        return $"transform: translate({pxX}px, {pxY}px); transition: transform 0.38s linear;";
+        // 1. Приоритет: Транспортное средство
+        if (vehicle is TargetVehicle)
+        {
+            builder.OpenElement(0, "span");
+            builder.AddAttribute(1, "class", "sym-target");
+            builder.AddContent(2, "▲");
+            builder.CloseElement();
+            return;
+        }
+
+        if (vehicle is PatrolEnemy)
+        {
+            builder.OpenElement(0, "span");
+            builder.AddAttribute(1, "class", "sym-patrol");
+            builder.AddContent(2, "■");
+            builder.CloseElement();
+            return;
+        }
+
+        if (vehicle is InterceptorEnemy)
+        {
+            builder.OpenElement(0, "span");
+            builder.AddAttribute(1, "class", "sym-interceptor");
+            builder.AddContent(2, "◆");
+            builder.CloseElement();
+            return;
+        }
+
+        // 2. Приоритет: Устройство управления трафиком
+        if (device is TrafficLight light)
+        {
+            builder.OpenElement(0, "span");
+            builder.AddAttribute(1, "class", light.IsBlocking ? "sym-light-red" : "sym-light-green");
+            builder.AddContent(2, light.IsBlocking ? "✖" : "●");
+            builder.CloseElement();
+            return;
+        }
+
+        if (device is RetractableBollard bollard)
+        {
+            if (bollard.IsBlocking)
+            {
+                builder.OpenElement(0, "span");
+                builder.AddAttribute(1, "class", "sym-bollard-active");
+                builder.AddContent(2, $"[#]{bollard.RemainingActiveTicks}");
+                builder.CloseElement();
+            }
+            else if (bollard.RemainingCooldownTicks > 0)
+            {
+                builder.OpenElement(0, "span");
+                builder.AddAttribute(1, "class", "sym-bollard-cd");
+                builder.AddContent(2, $"CD:{bollard.RemainingCooldownTicks}");
+                builder.CloseElement();
+            }
+            else
+            {
+                builder.OpenElement(0, "span");
+                builder.AddAttribute(1, "class", "sym-bollard-down");
+                builder.AddContent(2, "═");
+                builder.CloseElement();
+            }
+            return;
+        }
+
+        // 3. Приоритет: Ландшафт
+        if (cell == CellType.Start)
+        {
+            builder.OpenElement(0, "span");
+            builder.AddAttribute(1, "class", "sym-start");
+            builder.AddContent(2, "[A]");
+            builder.CloseElement();
+        }
+        else if (cell == CellType.Finish)
+        {
+            builder.OpenElement(0, "span");
+            builder.AddAttribute(1, "class", "sym-finish");
+            builder.AddContent(2, "[B]");
+            builder.CloseElement();
+        }
+        else if (cell == CellType.Road)
+        {
+            builder.OpenElement(0, "span");
+            builder.AddAttribute(1, "class", "sym-road");
+            builder.AddContent(2, "·");
+            builder.CloseElement();
+        }
+        else
+        {
+            builder.OpenElement(0, "span");
+            builder.AddAttribute(1, "class", "sym-wall");
+            builder.AddContent(2, "#");
+            builder.CloseElement();
+        }
+    };
+
+    private static string GetCellClass(CellType cell, TrafficDevice? device, Vehicle? vehicle)
+    {
+        if (vehicle == null && device is TrafficLight light && light.IsBlocking)
+        {
+            return "cell-road cell-light-blocked";
+        }
+
+        return cell == CellType.Empty ? "cell-empty" : "cell-road";
     }
 
-    /// <summary>
-    /// Возвращает символ стрелки для отображения направления патруля.
-    /// </summary>
-    private static string GetDirectionArrow(Direction direction)
+    private static string GetCellTitle(CellType cell, TrafficDevice? device, Vehicle? vehicle)
     {
-        return direction switch
+        if (device is TrafficLight light)
         {
-            Direction.Up => "↑",
-            Direction.Right => "→",
-            Direction.Down => "↓",
-            Direction.Left => "←",
-            _ => "→"
-        };
-    }
+            return light.IsBlocking ? "Светофор (КРАСНЫЙ) — клик чтобы открыть" : "Светофор (ЗЕЛЁНЫЙ) — клик чтобы закрыть";
+        }
 
-    private static string GetCellClass(CellType cell)
-    {
-        return cell switch
+        if (device is RetractableBollard bollard)
         {
-            CellType.Road => "cell-road",
-            CellType.Start => "cell-road cell-start",
-            CellType.Finish => "cell-road cell-finish",
-            _ => "cell-wall"
-        };
-    }
+            if (bollard.IsBlocking)
+            {
+                return $"Боллард поднят (осталось {bollard.RemainingActiveTicks} тик.)";
+            }
+            return bollard.RemainingCooldownTicks > 0
+                ? $"Боллард на перезарядке (CD:{bollard.RemainingCooldownTicks})"
+                : "Боллард опущен — клик чтобы поднять";
+        }
 
-    private static string GetDifficultyClass(string difficulty)
-    {
-        return difficulty switch
+        if (vehicle != null)
         {
-            "Легко" => "diff-easy",
-            "Средне" => "diff-medium",
-            "Хардкор" => "diff-hard",
-            _ => "diff-easy"
-        };
+            return vehicle.Name;
+        }
+
+        return cell.ToString();
     }
 
     private static string GetStatusClass(GameStatus status)
     {
         return status switch
         {
-            GameStatus.Running => "status-running",
-            GameStatus.Paused => "status-paused",
-            GameStatus.Victory => "status-victory",
-            GameStatus.Defeat => "status-defeat",
-            _ => "status-ready"
+            GameStatus.Running => "text-primary",
+            GameStatus.Paused => "text-amber",
+            GameStatus.Victory => "text-cyan",
+            GameStatus.Defeat => "text-alert",
+            _ => "text-primary"
         };
     }
 
@@ -485,12 +463,12 @@
     {
         return status switch
         {
-            GameStatus.Ready => "Готов",
-            GameStatus.Running => "Активен",
-            GameStatus.Paused => "Пауза",
-            GameStatus.Victory => "Победа",
-            GameStatus.Defeat => "Перехват",
-            _ => "Редактор"
+            GameStatus.Ready => "READY",
+            GameStatus.Running => "ACTIVE",
+            GameStatus.Paused => "PAUSED",
+            GameStatus.Victory => "CLEARED",
+            GameStatus.Defeat => "BREACH",
+            _ => "EDIT"
         };
     }
 
