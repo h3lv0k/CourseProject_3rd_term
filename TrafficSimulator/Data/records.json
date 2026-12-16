@@ -16,5 +16,41 @@
     "SwitchesUsed": 2,
     "Rank": "S",
     "CompletedAt": "2026-12-11T22:45:31.5043746Z"
+  },
+  {
+    "Id": "21694262-dbf6-4008-a20d-acd8bc22acbd",
+    "LevelId": "4ba42ddb-2476-4d5c-a2fc-fc6e3aee90d8",
+    "LevelTitle": "\u041F\u0435\u0440\u0435\u043A\u0440\u0451\u0441\u0442\u043E\u043A",
+    "TicksElapsed": 22,
+    "SwitchesUsed": 1,
+    "Rank": "S",
+    "CompletedAt": "2026-12-12T22:34:33.7435799Z"
+  },
+  {
+    "Id": "0a674744-d303-4f66-9a9c-ee5984cf5ce3",
+    "LevelId": "4ba42ddb-2476-4d5c-a2fc-fc6e3aee90d8",
+    "LevelTitle": "\u041F\u0435\u0440\u0435\u043A\u0440\u0451\u0441\u0442\u043E\u043A",
+    "TicksElapsed": 22,
+    "SwitchesUsed": 2,
+    "Rank": "S",
+    "CompletedAt": "2026-12-16T11:43:36.5880484Z"
+  },
+  {
+    "Id": "0d183632-352a-4c5d-95f2-f27f7d6256c6",
+    "LevelId": "32d17a09-833f-4cf7-893c-02f26725c69f",
+    "LevelTitle": "\u041E\u043F\u0435\u0440\u0430\u0446\u0438\u044F \u00AB\u041F\u0435\u0440\u0435\u0445\u0432\u0430\u0442\u00BB",
+    "TicksElapsed": 41,
+    "SwitchesUsed": 7,
+    "Rank": "A",
+    "CompletedAt": "2026-12-16T12:06:14.1031918Z"
+  },
+  {
+    "Id": "2c4e9156-36af-44ec-a22e-e7bc379e02ab",
+    "LevelId": "4ba42ddb-2476-4d5c-a2fc-fc6e3aee90d8",
+    "LevelTitle": "\u041F\u0435\u0440\u0435\u043A\u0440\u0451\u0441\u0442\u043E\u043A",
+    "TicksElapsed": 22,
+    "SwitchesUsed": 3,
+    "Rank": "S",
+    "CompletedAt": "2026-12-16T12:27:54.7342472Z"
   }
 ]

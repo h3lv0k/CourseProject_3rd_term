@@ -27,3 +27,5 @@ C:\Users\helvok\Documents\Studies\CourseProject\TrafficSimulator\obj\Debug\net9.
 C:\Users\helvok\Documents\Studies\CourseProject\TrafficSimulator\bin\Debug\net9.0\TrafficSimulator.staticwebassets.runtime.json
 C:\Users\helvok\Documents\Studies\CourseProject\TrafficSimulator\obj\Debug\net9.0\compressed\ywgg2ygug4-{0}-plei69tk11-plei69tk11.gz
 C:\Users\helvok\Documents\Studies\CourseProject\TrafficSimulator\bin\Debug\net9.0\Data\levels.json
+C:\Users\helvok\Documents\Studies\CourseProject\TrafficSimulator\bin\Debug\net9.0\Data\records.json
+C:\Users\helvok\Documents\Studies\CourseProject\TrafficSimulator\obj\Debug\net9.0\TrafficSimulator.sourcelink.json
