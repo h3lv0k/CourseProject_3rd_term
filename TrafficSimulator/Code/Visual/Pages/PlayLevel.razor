@@ -5,12 +5,12 @@
 @inject SimulationEngine Engine
 @inject NavigationManager Navigation
 
-<PageTitle>@(Engine.Level?.Title ?? "Игровая сессия") // Traffic Override</PageTitle>
+<PageTitle>@(Engine.Level?.Title ?? "Игра") — Traffic Override</PageTitle>
 
 <div class="page-container">
     <header class="top-header">
         <div class="brand-block">
-            <span class="brand-tag">ТАКТИЧЕСКИЙ РАДАР // СИМУЛЯЦИЯ</span>
+            <span class="brand-tag">Прохождение уровня</span>
             <h1 class="brand-title">@(Engine.Level?.Title ?? "Загрузка миссии...")</h1>
         </div>
         <div class="header-actions">

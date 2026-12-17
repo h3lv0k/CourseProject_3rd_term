@@ -31,7 +31,7 @@
 Весь исходный код приложения организован внутри папки `Code/` (за исключением стандартных входных файлов проекта `Program.cs` и папки статических ресурсов `wwwroot/`):
 
 - `Program.cs` — точка входа, регистрация сервисов (`Singleton` для репозиториев, `Scoped` для `SimulationEngine`), инициализация `DefaultLevelsSeeder`, подключение `MapRazorComponents<App>().AddInteractiveServerRenderMode()`.
-- `wwwroot/css/app.css` — единый файл стилей для выбранной визуальной темы (`05-A` или `05-B`).
+- `wwwroot/css/app.css` — единый файл стилей для выбранной визуальной темы (`04A` — GPS-радар).
 - `Code/`
   - `Domain/` — доменная модель (ядро ООП, не зависит от UI):
     - `Enums/` (`CellType.cs`, `Direction.cs`, `GameStatus.cs`)

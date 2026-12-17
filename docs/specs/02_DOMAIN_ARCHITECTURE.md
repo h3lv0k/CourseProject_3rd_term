@@ -9,7 +9,7 @@
 - `GridPoint.cs` (`public struct GridPoint : IEquatable<GridPoint>`):
   - Свойства: `int X`, `int Y`.
   - Методы: `CalculateManhattanDistance(GridPoint other)`, `GetAdjacent(Direction dir)`, переопределение `Equals`, `GetHashCode`, операторов `==` и `!=`.
-- `MissionStats.cs` (`public struct MissionStats`):
+- `MissionStats.cs` (`public struct MissionStats : IEntity`):
   - Свойства: `Guid Id`, `string LevelId`, `string LevelTitle`, `int TicksElapsed`, `int SwitchesUsed`, `string Rank`, `DateTime CompletedAt`.
 
 ## 3. Иерархия транспортных средств (`Domain/Vehicles/`)
@@ -39,7 +39,7 @@
 - `InterceptorEnemy.cs` (`public class InterceptorEnemy : Vehicle`):
   - Преследователь-перехватчик.
   - В `CalculateNextStep` строит кратчайший путь (BFS) до текущей позиции `TargetVehicle`, передавая в поиск пути все клетки с активными блокирующими устройствами (`!device.CanPass(this)`) как **непроходимые стены**. За счёт этого перехватчик автоматически объезжает закрытые светофоры и барьеры по соседним улицам; останавливается только если заблокированы все пути.
-  - Переопределяет `GetEffectiveMoveInterval`: проверяет прямую видимость (`HasLineOfSight`) до `TargetVehicle` по вертикали или горизонтали без стен и закрытых барьеров между ними. Если цель на линии огня — скорость удваивается (`return 1;`), иначе возвращает `BaseMoveIntervalTicks` (`2`).
+  - Переопределяет `DecideNextStep` (собирает текущее множество закрытых устройств перед расчётом скорости) и `GetEffectiveMoveInterval`: проверяет прямую видимость (`HasLineOfSight`) до `TargetVehicle` по вертикали или горизонтали без стен и закрытых барьеров между ними. Если цель на линии огня — скорость удваивается (`return 1;`), иначе возвращает `BaseMoveIntervalTicks` (`2`).
 
 ## 4. Иерархия устройств управления трафиком (`Domain/Devices/`)
 Разметка атрибутами полиморфной JSON-сериализации:
@@ -67,8 +67,8 @@
 - `GameGrid.cs`: двумерная сетка `CellType[,] Cells` (12×12), методы `IsInside(GridPoint p)`, `IsRoad(GridPoint p)`, `HasLineOfSight(GridPoint a, GridPoint b, HashSet<GridPoint> blockedCells)` и алгоритм поиска пути `FindPathBfs(GridPoint from, GridPoint to, HashSet<GridPoint>? blockedCells = null)`.
 - `GameLevel.cs` (реализует `IEntity`):
   - Свойства: `Guid Id`, `string Title`, `string Difficulty`, `int Width = 12`, `int Height = 12`, `int ParTicks = 30` (эталонное время для расчёта ранга), `List<int> FlatCells`, `GridPoint StartPoint`, `GridPoint FinishPoint`, `List<TrafficDevice> InitialDevices`, `List<Vehicle> InitialEnemies`.
-  - Метод `CreateRuntimeSession()`: возвращает глубокие копии (`Clone()`) всех устройств и врагов + новый экземпляр `TargetVehicle` на `StartPoint`, чтобы игровой заезд не изменял исходный шаблон уровня и поддерживал мгновенный рестарт.
-- `LevelValidationException.cs` (`public class LevelValidationException : Exception`): выбрасывается при попытке сохранить карту без точки старта, без точки финиша или при отсутствии проходимого маршрута между ними (проверяется через `FindPathBfs`).
+  - Методы: `BuildGrid()` (преобразование `FlatCells` в `GameGrid`), `Validate()` (проверка уровня и определение `StartPoint`/`FinishPoint`) и `CreateRuntimeSession()`: возвращает новую сетку, новый экземпляр `TargetVehicle` на `StartPoint` и глубокие копии (`Clone()`) всех устройств и врагов, чтобы игровой заезд не изменял исходный шаблон уровня и поддерживал мгновенный рестарт.
+- `LevelValidationException.cs` (`public class LevelValidationException : Exception`): выбрасывается методом `GameLevel.Validate()` при отсутствии названия миссии, нарушении размеров сетки, отсутствии или дублировании старта/финиша либо при отсутствии проходимого маршрута между ними (проверяется через `FindPathBfs`).
 
 ## 6. Хранилище данных и Generics (`Storage/`)
 - `IEntity.cs`: интерфейс со свойством `Guid Id { get; set; }`.
