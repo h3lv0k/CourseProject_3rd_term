@@ -7,7 +7,10 @@
 
 from __future__ import annotations
 
+import json
 import re
+import struct
+import urllib.request
 from pathlib import Path
 
 from docx import Document
@@ -26,6 +29,16 @@ INPUT_FILES = [
     BASE_DIR / "03_chapter3.md",
 ]
 OUTPUT_FILE = BASE_DIR / "Пояснительная_записка.docx"
+TASK_OUTPUT_FILE = BASE_DIR / "Задание_на_КП.docx"
+IMAGES_DIR = BASE_DIR / "images"
+MAX_DIAGRAM_HEIGHT_MM = 175.0
+
+STUDENT_FULL_NAME = "Пронякин Роман Вадимович"
+STUDENT_SHORT_NAME = "Пронякин Р.В."
+STUDENT_GROUP = "251-337"
+PROFILE_NAME = "Программное обеспечение игровой компьютерной индустрии"
+PROJECT_TOPIC = "Разработка веб-игры для управления дорожным движением"
+DISCIPLINE_NAME = "Объектно-ориентированное программирование"
 
 BODY_FONT = "Times New Roman"
 CODE_FONT = "Consolas"
@@ -187,6 +200,78 @@ def add_simple_paragraph(
         set_run_font(run, BODY_FONT, size, bold=bold, italic=italic)
 
 
+def build_task_page(doc: Document) -> None:
+    """Формирует лист задания на курсовой проект (Приложение 2)."""
+    add_simple_paragraph(
+        doc,
+        "ФЕДЕРАЛЬНОЕ ГОСУДАРСТВЕННОЕ АВТОНОМНОЕ ОБРАЗОВАТЕЛЬНОЕ\n"
+        "УЧРЕЖДЕНИЕ ВЫСШЕГО ОБРАЗОВАНИЯ\n"
+        "«МОСКОВСКИЙ ПОЛИТЕХНИЧЕСКИЙ УНИВЕРСИТЕТ»",
+        align=WD_ALIGN_PARAGRAPH.CENTER,
+        size=12.0,
+        bold=True,
+        line_spacing=1.15,
+        space_after=6,
+    )
+    add_simple_paragraph(
+        doc,
+        "Факультет Информационных технологий\n"
+        "Кафедра Информатики и информационных технологий\n"
+        "Направление подготовки 09.03.02 «Информационные системы и технологии»\n"
+        f"Профиль «{PROFILE_NAME}»",
+        align=WD_ALIGN_PARAGRAPH.CENTER,
+        size=12.0,
+        line_spacing=1.15,
+        space_after=10,
+    )
+    add_simple_paragraph(
+        doc,
+        "УТВЕРЖДАЮ\n"
+        "Зав. каф., к.т.н. Е.В. Булатников\n"
+        "«___» _____________ 202_ г.",
+        align=WD_ALIGN_PARAGRAPH.RIGHT,
+        size=12.0,
+        line_spacing=1.15,
+        space_after=14,
+    )
+    add_simple_paragraph(
+        doc,
+        "ЗАДАНИЕ НА КУРСОВОЙ ПРОЕКТ",
+        align=WD_ALIGN_PARAGRAPH.CENTER,
+        size=14.0,
+        bold=True,
+        space_after=12,
+    )
+    add_simple_paragraph(
+        doc,
+        f"Студент: {STUDENT_FULL_NAME}, группа {STUDENT_GROUP}\n"
+        f"Тема: «{PROJECT_TOPIC}»",
+        align=WD_ALIGN_PARAGRAPH.LEFT,
+        size=12.5,
+        line_spacing=1.25,
+        space_after=8,
+    )
+    task_items = [
+        "1. Срок представления работы к защите: «___» _____________ 202_ г.",
+        "2. Исходные данные для выполнения работы: методические рекомендации по написанию курсового проекта, требования по дисциплине «Объектно-ориентированное программирование» (направление «Геймдев»), технологический стек C# / .NET 9 / ASP.NET Core Blazor / System.Text.Json.",
+        "3. Содержание курсового проекта: введение, аналитическая часть (анализ предметной области, обзор аналогов, обоснование стека и функциональных требований), практическая часть (проектирование ООП-архитектуры, реализация доменной модели, игрового движка, JSON-хранилища и веб-интерфейса, тестирование), заключение, список использованной литературы.",
+        "4. Перечень графического материала: схема многослойной архитектуры (рисунок), диаграмма классов ООП и диаграмма последовательности тика симуляции (рисунки), скриншоты интерфейса приложения (рисунки), сравнительные и тестовые таблицы, листинги программного кода.",
+        "5. Литература и прочие материалы, рекомендуемые студенту для изучения: приведены в списке использованной литературы пояснительной записки (11 источников).",
+        "6. Дата выдачи задания: «___» _____________ 202_ г.",
+        "7. Руководитель: _____________ / ________________________ /",
+        f"8. Задание к исполнению принял: _____________ / {STUDENT_SHORT_NAME} /",
+    ]
+    for item in task_items:
+        add_simple_paragraph(
+            doc,
+            item,
+            align=WD_ALIGN_PARAGRAPH.LEFT,
+            size=12.0,
+            line_spacing=1.2,
+            space_after=4,
+        )
+
+
 def build_title_and_task_pages(doc: Document) -> None:
     """Формирует титульный лист (Приложение 1) и лист задания (Приложение 2) без номеров страниц."""
     # Страница 1: Титульный лист
@@ -206,11 +291,11 @@ def build_title_and_task_pages(doc: Document) -> None:
         "Факультет Информационных технологий\n"
         "Кафедра Информатики и информационных технологий\n"
         "Направление подготовки 09.03.02 «Информационные системы и технологии»\n"
-        "Профиль «________________________________________»",
+        f"Профиль «{PROFILE_NAME}»",
         align=WD_ALIGN_PARAGRAPH.CENTER,
         size=13,
         line_spacing=1.25,
-        space_after=48,
+        space_after=44,
     )
     add_simple_paragraph(
         doc,
@@ -222,7 +307,7 @@ def build_title_and_task_pages(doc: Document) -> None:
     )
     add_simple_paragraph(
         doc,
-        "Тема: «Разработка веб-приложения для тактического моделирования\nи управления дорожным трафиком»",
+        f"Тема: «{PROJECT_TOPIC}»",
         align=WD_ALIGN_PARAGRAPH.CENTER,
         size=14,
         bold=True,
@@ -231,21 +316,21 @@ def build_title_and_task_pages(doc: Document) -> None:
     )
     add_simple_paragraph(
         doc,
-        "Дисциплина: «Объектно-ориентированное программирование»",
+        f"Дисциплина: «{DISCIPLINE_NAME}»",
         align=WD_ALIGN_PARAGRAPH.CENTER,
         size=14,
-        space_after=56,
+        space_after=52,
     )
     add_simple_paragraph(
         doc,
-        "Выполнил(а): студент(ка) группы ________   _____________ / Фамилия И.О. /\n"
-        "                                                                           (Подпись)     Дата: __.__.2026\n\n"
-        "Проверил: руководитель КП                       _____________ / Фамилия И.О., степень, звание /\n"
-        "                                                                           (Подпись)     Дата: __.__.2026",
+        f"Выполнил: студент группы {STUDENT_GROUP}   _____________ / {STUDENT_SHORT_NAME} /\n"
+        "                                                                  (Подпись)     Дата: __.__.202_\n\n"
+        "Проверил: руководитель КП                _____________ / ________________________ /\n"
+        "                                                                  (Подпись)     Дата: __.__.202_",
         align=WD_ALIGN_PARAGRAPH.LEFT,
         size=12.5,
         line_spacing=1.25,
-        space_after=72,
+        space_after=68,
     )
     add_simple_paragraph(
         doc,
@@ -258,75 +343,7 @@ def build_title_and_task_pages(doc: Document) -> None:
     doc.add_page_break()
 
     # Страница 2: Задание на курсовой проект
-    add_simple_paragraph(
-        doc,
-        "ФЕДЕРАЛЬНОЕ ГОСУДАРСТВЕННОЕ АВТОНОМНОЕ ОБРАЗОВАТЕЛЬНОЕ\n"
-        "УЧРЕЖДЕНИЕ ВЫСШЕГО ОБРАЗОВАНИЯ\n"
-        "«МОСКОВСКИЙ ПОЛИТЕХНИЧЕСКИЙ УНИВЕРСИТЕТ»",
-        align=WD_ALIGN_PARAGRAPH.CENTER,
-        size=12.5,
-        bold=True,
-        line_spacing=1.15,
-        space_after=8,
-    )
-    add_simple_paragraph(
-        doc,
-        "Факультет Информационных технологий\n"
-        "Кафедра Информатики и информационных технологий\n"
-        "Направление подготовки 09.03.02 «Информационные системы и технологии»\n"
-        "Профиль «________________________________________»",
-        align=WD_ALIGN_PARAGRAPH.CENTER,
-        size=12.5,
-        line_spacing=1.15,
-        space_after=14,
-    )
-    add_simple_paragraph(
-        doc,
-        "УТВЕРЖДАЮ\n"
-        "Зав. каф., к.т.н. Е.В. Булатников\n"
-        "«___» _____________ 2026 г.",
-        align=WD_ALIGN_PARAGRAPH.RIGHT,
-        size=12.5,
-        line_spacing=1.15,
-        space_after=18,
-    )
-    add_simple_paragraph(
-        doc,
-        "ЗАДАНИЕ НА КУРСОВОЙ ПРОЕКТ",
-        align=WD_ALIGN_PARAGRAPH.CENTER,
-        size=14,
-        bold=True,
-        space_after=14,
-    )
-    add_simple_paragraph(
-        doc,
-        "Студент ____________________________________________ группа _________\n"
-        "                                          (Фамилия, Имя, Отчество)\n"
-        "Тема: «Разработка веб-приложения для тактического моделирования и управления дорожным трафиком»",
-        align=WD_ALIGN_PARAGRAPH.LEFT,
-        size=13,
-        line_spacing=1.3,
-        space_after=10,
-    )
-    task_items = [
-        "1. Срок представления работы к защите: «___» _____________ 2026 г.",
-        "2. Исходные данные для выполнения работы: исходные материалы и спецификации проекта.",
-        "3. Содержание курсового проекта: введение, аналитическая часть, практическая часть, заключение, библиографический список.",
-        "4. Перечень графического материала: рисунки, таблицы, диаграммы, листинги программного кода.",
-        "5. Литература и прочие материалы, рекомендуемые студенту для изучения: указаны в библиографическом списке.",
-        "6. Дата выдачи задания: «___» _____________ 2026 г.",
-        "7. Руководитель: _____________ / Фамилия И.О. /",
-        "8. Задание к исполнению принял: _____________ / Фамилия И.О. /",
-    ]
-    for item in task_items:
-        add_simple_paragraph(
-            doc,
-            item,
-            align=WD_ALIGN_PARAGRAPH.LEFT,
-            size=13,
-            line_spacing=1.35,
-            space_after=4,
-        )
+    build_task_page(doc)
 
 
 def build_toc_page(doc: Document, toc_entries: list[tuple[int, str]]) -> None:
@@ -427,6 +444,67 @@ def add_formatted_runs(paragraph, text: str, size_pt: float = 14.0, base_bold: b
     if pos < len(text):
         run = paragraph.add_run(text[pos:])
         set_run_font(run, BODY_FONT, size_pt, bold=base_bold, italic=base_italic)
+
+
+def get_png_size(png_path: Path) -> tuple[int, int]:
+    """Считывает ширину и высоту PNG-изображения из заголовка IHDR."""
+    data = png_path.read_bytes()
+    return struct.unpack(">II", data[16:24])
+
+
+def ensure_mermaid_png(mermaid_code: str, diagram_idx: int) -> Path | None:
+    """Возвращает путь к PNG-изображению диаграммы Mermaid (при отсутствии рендерит через Kroki)."""
+    IMAGES_DIR.mkdir(parents=True, exist_ok=True)
+    png_path = IMAGES_DIR / f"diagram_{diagram_idx}.png"
+    if png_path.exists() and png_path.stat().st_size > 0:
+        return png_path
+
+    try:
+        body = json.dumps(
+            {
+                "diagram_source": mermaid_code.strip(),
+                "diagram_type": "mermaid",
+                "output_format": "png",
+            }
+        ).encode("utf-8")
+        req = urllib.request.Request(
+            "https://kroki.io/",
+            data=body,
+            headers={"Content-Type": "application/json", "User-Agent": "Mozilla/5.0"},
+        )
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            png_path.write_bytes(resp.read())
+        return png_path
+    except Exception:
+        return None
+
+
+def add_mermaid_diagram(doc: Document, lines: list[str], diagram_idx: int) -> None:
+    """Вставляет отрендеренное PNG-изображение диаграммы Mermaid по центру с масштабированием под поля А4."""
+    png_path = ensure_mermaid_png("\n".join(lines), diagram_idx)
+    if png_path is None:
+        add_code_block(doc, lines, "mermaid")
+        return
+
+    px_w, px_h = get_png_size(png_path)
+    ratio = px_w / px_h if px_h else 1.0
+
+    width_mm = TEXT_WIDTH_MM
+    height_mm = width_mm / ratio
+    if height_mm > MAX_DIAGRAM_HEIGHT_MM:
+        height_mm = MAX_DIAGRAM_HEIGHT_MM
+        width_mm = height_mm * ratio
+
+    p = doc.add_paragraph()
+    p.paragraph_format.first_line_indent = Cm(0)
+    p.paragraph_format.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    p.paragraph_format.line_spacing = 1.0
+    p.paragraph_format.space_before = Pt(6)
+    p.paragraph_format.space_after = Pt(4)
+    p.paragraph_format.keep_with_next = True
+
+    run = p.add_run()
+    run.add_picture(str(png_path), width=Mm(width_mm), height=Mm(height_mm))
 
 
 def add_code_block(doc: Document, lines: list[str], lang: str) -> None:
@@ -630,8 +708,10 @@ def extract_toc_entries(markdown_texts: list[str]) -> list[tuple[int, str]]:
     return entries
 
 
-def append_markdown_to_doc(doc: Document, md_text: str) -> None:
+def append_markdown_to_doc(doc: Document, md_text: str, diagram_counter: list[int] | None = None) -> None:
     """Построчно преобразует Markdown-раздел в элементы документа Word."""
+    if diagram_counter is None:
+        diagram_counter = [0]
     lines = md_text.splitlines()
     i = 0
     n = len(lines)
@@ -653,7 +733,11 @@ def append_markdown_to_doc(doc: Document, md_text: str) -> None:
                 code_lines.append(lines[i])
                 i += 1
             i += 1  # пропуск закрывающих ```
-            add_code_block(doc, code_lines, lang)
+            if lang == "mermaid":
+                diagram_counter[0] += 1
+                add_mermaid_diagram(doc, code_lines, diagram_counter[0])
+            else:
+                add_code_block(doc, code_lines, lang)
             continue
 
         # Заголовки H1, H2, H3
@@ -761,6 +845,16 @@ def append_markdown_to_doc(doc: Document, md_text: str) -> None:
         add_formatted_runs(p, " ".join(para_parts), size_pt=14.0)
 
 
+def build_standalone_task_doc() -> None:
+    """Создаёт отдельный документ с заполненным заданием на курсовой проект."""
+    task_doc = Document()
+    configure_page_setup(task_doc.sections[0])
+    configure_styles(task_doc)
+    build_task_page(task_doc)
+    task_doc.save(TASK_OUTPUT_FILE)
+    print(f"Created: {TASK_OUTPUT_FILE}")
+
+
 def main() -> None:
     md_contents = [path.read_text(encoding="utf-8") for path in INPUT_FILES]
     toc_entries = extract_toc_entries(md_contents)
@@ -780,12 +874,15 @@ def main() -> None:
 
     build_toc_page(doc, toc_entries)
 
+    diagram_counter = [0]
     for md_text in md_contents:
-        append_markdown_to_doc(doc, md_text)
+        append_markdown_to_doc(doc, md_text, diagram_counter)
 
     doc.save(OUTPUT_FILE)
     print(f"Created: {OUTPUT_FILE}")
     print(f"Paragraphs: {len(doc.paragraphs)}, Tables: {len(doc.tables)}, Sections: {len(doc.sections)}")
+
+    build_standalone_task_doc()
 
 
 if __name__ == "__main__":

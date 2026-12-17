@@ -52,5 +52,32 @@
     "SwitchesUsed": 3,
     "Rank": "S",
     "CompletedAt": "2026-12-16T12:27:54.7342472Z"
+  },
+  {
+    "Id": "30879d2f-c645-47cd-b61b-ef0eb16d5bc0",
+    "LevelId": "7820f632-ffdb-44f1-90fd-4ae2fda49aa7",
+    "LevelTitle": "\u041F\u0435\u0440\u0435\u043A\u0440\u0451\u0441\u0442\u043E\u043A",
+    "TicksElapsed": 22,
+    "SwitchesUsed": 1,
+    "Rank": "S",
+    "CompletedAt": "2026-12-17T15:29:44.1747014Z"
+  },
+  {
+    "Id": "4bb66a8b-16e7-4e1e-80ef-82e698424f6d",
+    "LevelId": "7820f632-ffdb-44f1-90fd-4ae2fda49aa7",
+    "LevelTitle": "\u041F\u0435\u0440\u0435\u043A\u0440\u0451\u0441\u0442\u043E\u043A",
+    "TicksElapsed": 22,
+    "SwitchesUsed": 1,
+    "Rank": "S",
+    "CompletedAt": "2026-12-17T15:30:18.8994587Z"
+  },
+  {
+    "Id": "32463022-c26c-48e7-b29f-105284873ca3",
+    "LevelId": "7820f632-ffdb-44f1-90fd-4ae2fda49aa7",
+    "LevelTitle": "\u041F\u0435\u0440\u0435\u043A\u0440\u0451\u0441\u0442\u043E\u043A",
+    "TicksElapsed": 22,
+    "SwitchesUsed": 1,
+    "Rank": "S",
+    "CompletedAt": "2026-12-17T15:30:30.3436741Z"
   }
 ]
