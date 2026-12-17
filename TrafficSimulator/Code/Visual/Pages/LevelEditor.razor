@@ -4,13 +4,13 @@
 @inject IRepository<GameLevel> LevelRepository
 @inject NavigationManager Navigation
 
-<PageTitle>@(_isEditMode ? "Редактирование миссии" : "Создание миссии") // Traffic Override</PageTitle>
+<PageTitle>@(_isEditMode ? "Редактирование миссии" : "Новая миссия") — Traffic Override</PageTitle>
 
 <div class="page-container">
     <header class="top-header">
         <div class="brand-block">
-            <span class="brand-tag">КОНСТРУКТОР УРОВНЕЙ // CRUD</span>
-            <h1 class="brand-title">@(_isEditMode ? "Редактирование миссии" : "Новая тактическая миссия")</h1>
+            <span class="brand-tag">Редактор уровней</span>
+            <h1 class="brand-title">@(_isEditMode ? "Редактирование миссии" : "Новая миссия")</h1>
         </div>
         <a href="/" class="btn btn-secondary">В меню</a>
     </header>
@@ -256,62 +256,49 @@
         switch (_selectedBrush)
         {
             case "road":
-                _cells[point.X, point.Y] = CellType.Road;
+                ReplaceCell(point, CellType.Road);
                 break;
 
             case "empty":
-                _cells[point.X, point.Y] = CellType.Empty;
-                RemoveEntitiesAt(point);
+            case "eraser":
+                ReplaceCell(point, CellType.Empty);
                 break;
 
             case "start":
-                _cells[point.X, point.Y] = CellType.Start;
-                RemoveEntitiesAt(point);
+                ReplaceCell(point, CellType.Start);
                 break;
 
             case "finish":
-                _cells[point.X, point.Y] = CellType.Finish;
-                RemoveEntitiesAt(point);
+                ReplaceCell(point, CellType.Finish);
                 break;
 
             case "light":
-                EnsureRoadCell(point);
-                _devices.RemoveAll(d => d.Position == point);
+                ReplaceCell(point, CellType.Road);
                 _devices.Add(new TrafficLight(point, isBlocking: false));
                 break;
 
             case "bollard":
-                EnsureRoadCell(point);
-                _devices.RemoveAll(d => d.Position == point);
+                ReplaceCell(point, CellType.Road);
                 _devices.Add(new RetractableBollard(point, isBlocking: false));
                 break;
 
             case "patrol":
-                EnsureRoadCell(point);
-                Vehicle? existingEnemy = _enemies.FirstOrDefault(e => e.Position == point);
-                if (existingEnemy is PatrolEnemy existingPatrol)
+                if (_enemies.FirstOrDefault(e => e.Position == point) is PatrolEnemy existingPatrol)
                 {
                     existingPatrol.CurrentDirection = RotateClockwise(existingPatrol.CurrentDirection);
+                    _devices.RemoveAll(d => d.Position == point);
+                    _cells[point.X, point.Y] = CellType.Road;
                 }
                 else
                 {
-                    _enemies.RemoveAll(e => e.Position == point);
+                    ReplaceCell(point, CellType.Road);
                     _enemies.Add(new PatrolEnemy(point, Direction.Right));
                 }
                 break;
 
             case "interceptor":
-                EnsureRoadCell(point);
-                _enemies.RemoveAll(e => e.Position == point);
+                ReplaceCell(point, CellType.Road);
                 _enemies.Add(new InterceptorEnemy(point, Direction.Left));
-                break;
-
-            case "eraser":
-                bool removedAny = RemoveEntitiesAt(point);
-                if (!removedAny)
-                {
-                    _cells[point.X, point.Y] = CellType.Empty;
-                }
                 break;
         }
     }
@@ -380,19 +367,25 @@
         _enemies.Clear();
     }
 
-    private void EnsureRoadCell(GridPoint point)
+    /// <summary>
+    /// Полностью заменяет содержимое клетки на указанный тип поверхности, удаляя прежние устройства и врагов.
+    /// </summary>
+    /// <param name="point">Координата изменяемой клетки.</param>
+    /// <param name="cellType">Новый базовый тип клетки.</param>
+    private void ReplaceCell(GridPoint point, CellType cellType)
     {
-        if (_cells[point.X, point.Y] == CellType.Empty)
-        {
-            _cells[point.X, point.Y] = CellType.Road;
-        }
+        RemoveEntitiesAt(point);
+        _cells[point.X, point.Y] = cellType;
     }
 
-    private bool RemoveEntitiesAt(GridPoint point)
+    /// <summary>
+    /// Удаляет все устройства и машины-противники в указанной клетке.
+    /// </summary>
+    /// <param name="point">Координата очищаемой клетки.</param>
+    private void RemoveEntitiesAt(GridPoint point)
     {
-        int removedDevices = _devices.RemoveAll(d => d.Position == point);
-        int removedEnemies = _enemies.RemoveAll(e => e.Position == point);
-        return removedDevices > 0 || removedEnemies > 0;
+        _devices.RemoveAll(d => d.Position == point);
+        _enemies.RemoveAll(e => e.Position == point);
     }
 
     private static Direction RotateClockwise(Direction direction)
